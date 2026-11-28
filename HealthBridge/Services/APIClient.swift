@@ -75,6 +75,7 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
 
 struct APIClient {
     func send(_ export: HealthExport, endpoint: String, token: String, consent: Bool) async throws -> Int {
+        try Task.checkCancellation()
         guard consent else { throw HealthBridgeError.missingConsent }
         guard !export.records.isEmpty else { throw HealthBridgeError.noRecords }
         let url = try EndpointValidator.url(from: endpoint)
@@ -100,6 +101,7 @@ struct APIClient {
         let session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
+        try Task.checkCancellation()
         let (_, response) = try await session.upload(for: request, from: payload)
         guard let http = response as? HTTPURLResponse else { throw HealthBridgeError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw HealthBridgeError.httpError(http.statusCode) }

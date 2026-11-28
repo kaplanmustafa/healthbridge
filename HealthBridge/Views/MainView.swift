@@ -9,7 +9,7 @@ struct MainView: View {
     @State private var tab: Tab = .export
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab { case export, integration, settings }
+    enum Tab { case export, summary, integration, settings }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -20,6 +20,14 @@ struct MainView: View {
             }
             .tabItem { Label("Aktarım", systemImage: "square.and.arrow.up") }
             .tag(Tab.export)
+
+            NavigationStack {
+                SummaryScreen(model: model.summary)
+                    .navigationTitle("Sağlık özeti")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .tabItem { Label("Özet", systemImage: "chart.bar.xaxis") }
+            .tag(Tab.summary)
 
             NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
@@ -38,6 +46,13 @@ struct MainView: View {
             .tag(Tab.settings)
         }
         .tint(brand)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active {
+                Task { await model.autoSync.runIfDue() }
+            } else if phase == .background {
+                model.autoSync.schedule()
+            }
+        }
         .alert("HealthBridge", isPresented: Binding(
             get: { model.alert != nil },
             set: { if !$0 { model.alert = nil } }
@@ -387,10 +402,11 @@ private struct IntegrationScreen: View {
                         Label(status, systemImage: "checkmark.circle.fill")
                             .font(.subheadline).foregroundStyle(.green)
                     }
-                    Text("Gönderim yalnızca bu düğmeye bastığında yapılır. Başarılı HTTP yanıtı, hedefin verileri doğru şekilde işlediğini tek başına garanti etmez.")
+                    Text("Manuel gönderim yalnızca bu düğmeye bastığında yapılır. Başarılı HTTP yanıtı, hedefin verileri doğru şekilde işlediğini tek başına garanti etmez.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .cardStyle()
+                AutomaticSyncPanel(model: model, sync: model.autoSync)
             }
             .padding(18)
             .frame(maxWidth: 650)
@@ -423,7 +439,7 @@ private struct PrivacyScreen: View {
                     sectionTitle("Veri ve izin yönetimi", icon: "checkmark.shield")
                     Text("Okuma izinleri Apple Sağlık > profil > Uygulamalar bölümünden değiştirilebilir. HealthKit, reddedilen okuma izinlerini uygulamaya açıklamaz.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Button("Hazırlanan verileri bellekte temizle", role: .destructive) { model.invalidatePreview() }
+                    Button("Hazırlanan verileri ve özetleri bellekte temizle", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
                         .disabled(model.busy)
                     Button("Geçici aktarım dosyalarını temizle", role: .destructive) { ExportService.clearTemporaryExports() }
                         .disabled(model.busy || model.sharedFile != nil)
@@ -432,11 +448,11 @@ private struct PrivacyScreen: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Gizlilik politikası", icon: "doc.text")
-                    Text("Seçilen ölçümler RAM'de işlenir. Dışa aktarma sırasında geçici, cihaz kilidiyle korunan dosya oluşturulur. Dosyayı paylaştığında veya API gönderimini onayladığında seçilen alıcıya veri aktarılır. Hedef hizmetin saklama ve silme politikaları ayrıdır.")
+                    Text("Seçilen ölçümler RAM'de işlenir. Dışa aktarma sırasında geçici, cihaz kilidiyle korunan dosya oluşturulur. Dosyayı paylaştığında, API gönderimini onayladığında veya otomatik aktarımı ayrı olarak etkinleştirdiğinde seçilen alıcıya veri aktarılır. Hedef hizmetin saklama ve silme politikaları ayrıdır.")
                         .font(.subheadline)
-                    Text("API aracında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz.")
+                    Text("API aracında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Otomatik aktarımın hedefi, anahtarı ve veri türleri cihazın Keychain alanında saklanır. İzin Bağlantı ekranından kaldırılabilir. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz.")
                         .font(.subheadline)
-                    Text("Sürüm 1.1 • HealthBridge").font(.caption).foregroundStyle(.secondary)
+                    Text("Sürüm 1.2 • HealthBridge").font(.caption).foregroundStyle(.secondary)
                 }
                 .cardStyle()
             }

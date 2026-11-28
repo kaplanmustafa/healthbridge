@@ -11,6 +11,8 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 - Kayıt sayısı ve seçilen her ölçüm için önizleme.
 - UTF-8 CSV ve sürümlenmiş JSON aktarımı; iOS paylaşım sayfası.
 - HTTPS POST, isteğe bağlı Bearer anahtarı, açık kullanıcı onayı. Anahtar değişen hedefe otomatik taşınmaz. Yönlendirmeler ve HTTP reddedilir.
+- **1.2:** İsteğe bağlı otomatik API aktarımı (zorunlu Bearer anahtarı, sabit hedef ve tür kapsamı, son 48 saatin yeniden gönderimi, son deneme/başarı durumu, arka plan ve uygulama açılışında en iyi gayretle).
+- **1.2:** Cihaz üzerinde bugün/7/30 günlük sağlık özeti (10 seçilebilir metrik; HealthKit istatistikleri, uyku aralıklarının birleşimi, eksik kayıtların sıfır sayılmaması).
 - Yerel RAM işleme, geçici dosya koruması, kaynak adlarındaki CSV formül enjeksiyonu önlemi, takip/analitik/reklam olmaması.
 - Türkçe arayüz, açık/koyu modla uyumlu SwiftUI görünümü, özel uygulama simgesi.
 - Harici paket bağımlılığı yok. Apple SwiftUI, HealthKit, Foundation, Security ve UIKit kullanılır.
@@ -65,7 +67,17 @@ Klinik FHIR belgeleri, reçeteler, ilaç listeleri/doz olayları, aktivite halka
 
 ## 4. API entegrasyonu
 
-[API sözleşmesi](docs/API.md), [JSON Schema](docs/healthbridge-v2.schema.json) ve [örnek veri](docs/example-export.json) dosyalarına bak. Her hedefin API formatı farklıdır; kabul edilmeyen şemalarda bir dönüştürücü/adapter gerekir. OAuth gerektiren servisler için servis özelinde entegrasyon yazılmalıdır. Bu sürüm genel OAuth, otomatik arka plan senkronizasyonu veya hedefe özel connector içermez.
+[API sözleşmesi](docs/API.md), [JSON Schema](docs/healthbridge-v2.schema.json) ve [örnek veri](docs/example-export.json) dosyalarına bak. Her hedefin API formatı farklıdır; kabul edilmeyen şemalarda bir dönüştürücü/adapter gerekir. OAuth gerektiren servisler için servis özelinde entegrasyon yazılmalıdır. Bu sürüm genel OAuth, kendi bulut sunucusu veya hedefe özel connector içermez.
+
+### Otomatik aktarım (1.2)
+
+Bağlantı ekranından geçerli HTTPS hedefini ve Bearer anahtarını gir; Aktarım sekmesindeki türleri seç. Otomatik aktarımı ayrı olarak açıkça onaylayıp etkinleştir. İlk deneme hemen yapılır. Onaylanan hedef, anahtar ve tür listesi cihazla sınırlı Keychain öğesinde saklanır. Manuel metrik seçimi otomatik kapsamı genişletmez; hedef veya anahtar değişirse izin kapanır. Bağlantı ekranından istediğin zaman durdurabilirsin.
+
+Son 48 saat tekrar gönderilir; alıcı UUID ile idempotent işlemelidir. Başarılı denemeden 6 saat, başarısız denemeden 1 saat sonra yeni görev istenir; iOS çalışma zamanını garanti etmez. Uygulama açılışı ve Şimdi senkronize et düğmesi ek tetikleyicilerdir. Cihaz kilitli, arka plan yenileme kapalı veya uygulama zorla kapatılmışsa aktarım gecikebilir. Boş/okuma hatalı paket gönderilmez; bazı izin reddi durumları HealthKit tarafından boş kayıt olarak gösterilir. 48 saatten eski boşlukları manuel aktar. HealthKit'ten silinen kayıtlar hedefte otomatik silinmez. HTTP 2xx, sunucunun kayıtları kalıcı olarak işlediğini garanti etmez.
+
+### Sağlık özeti (1.2)
+
+Özet sekmesinde metrikleri ve dönemi seçip hesapla. Sağlık izinleri yalnızca seçilen özet türleri için istenir. Bugün, son 7 ve son 30 yerel takvim günü (şu ana kadar) desteklenir. Toplam/ortalama/son değerler HealthKit istatistik sorgularından alınır; uyku için uyku olarak etiketlenen örtüşen aralıklar birleştirilir ve dönem sınırlarında kırpılır. Apple Sağlık kaynak önceliğiyle birebir sonuç garantisi yoktur. İzin veya veri bulunmadığında sıfır uydurulmaz. Özetler RAM'de kalır; henüz otomatik olarak API'ye gönderilmez.
 
 ## 5. Gizlilik ve App Store
 

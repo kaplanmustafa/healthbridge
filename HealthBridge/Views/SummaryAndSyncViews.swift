@@ -1,0 +1,192 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+struct SummaryScreen: View {
+    @ObservedObject var model: SummaryViewModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Sağlık verilerini özetle", systemImage: "chart.bar.xaxis")
+                        .font(.title2.bold())
+                        .foregroundStyle(.tint)
+                    Text("Seçtiğin ölçümleri bugün, son 7 veya 30 gün için yalnızca bu cihazda hesapla. Özetler başka bir hizmete gönderilmez.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Picker("Dönem", selection: $model.period) {
+                        ForEach(SummaryPeriod.allCases) { period in
+                            Text(period.title).tag(period)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    DisclosureGroup("Ölçümler (\(model.selection.count))") {
+                        ForEach(SummaryMetric.catalog) { definition in
+                            Toggle(definition.metric.title, isOn: Binding(
+                                get: { model.selection.contains(definition.metric) },
+                                set: { selected in
+                                    if selected { model.selection.insert(definition.metric) }
+                                    else { model.selection.remove(definition.metric) }
+                                }
+                            ))
+                            .font(.subheadline)
+                        }
+                    }
+                    Button {
+                        Task { await model.refresh() }
+                    } label: {
+                        Label(model.busy ? "Hesaplanıyor…" : "Özeti hesapla", systemImage: "arrow.clockwise")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.selection.isEmpty || model.busy)
+                    if model.busy { ProgressView() }
+                }
+                .padding(16)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                .disabled(model.busy)
+                if let error = model.error {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(.subheadline).foregroundStyle(.orange)
+                }
+                if let range = model.window, !model.entries.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("\(range.start.formatted(date: .abbreviated, time: .omitted)) – \(range.end.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        ForEach(model.entries) { entry in
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(entry.definition.title).font(.subheadline.weight(.medium))
+                                    if entry.readFailed {
+                                        Text("Okunamadı").font(.caption).foregroundStyle(.orange)
+                                    } else if entry.value == nil {
+                                        Text("Kayıt veya okuma izni olmayabilir").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if let value = entry.value {
+                                    Text(display(value, unit: entry.unit))
+                                        .font(.headline.monospacedDigit())
+                                        .multilineTextAlignment(.trailing)
+                                } else {
+                                    Text("—").foregroundStyle(.secondary)
+                                }
+                            }
+                            if entry.id != model.entries.last?.id { Divider() }
+                        }
+                        Text("Adım ve enerji gibi toplamlar HealthKit istatistiklerinden gelir; uyku, uyku olarak işaretlenmiş örtüşen sürelerin birleşimidir. Kaynak önceliği ve dönem sınırları nedeniyle Apple Sağlık ekranından farklı olabilir. Eksik ölçüm sıfır kabul edilmez.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Özeti temizle", role: .destructive) { model.clear() }
+                            .font(.caption)
+                    }
+                    .padding(16)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 650)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func display(_ value: Double, unit: String) -> String {
+        let formatted = value.formatted(.number.precision(.fractionLength(0...2)))
+        return unit == "count" ? formatted : "\(formatted) \(unit)"
+    }
+}
+
+@MainActor
+struct AutomaticSyncPanel: View {
+    @ObservedObject var model: ExportViewModel
+    @ObservedObject var sync: AutomaticSync
+    @State private var accepted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Otomatik API aktarımı", systemImage: "arrow.triangle.2.circlepath")
+                .font(.headline)
+            Text("Son 48 saatin kayıtları, yalnızca onayladığın HTTPS sağlık hizmetine tekrar gönderilir. Alıcı UUID ile tekrarlanan kayıtları tekilleştirmelidir. Daha eski kayıtları manuel aktar; silinen kayıtlar otomatik yansıtılmaz.")
+                .font(.caption).foregroundStyle(.secondary)
+
+            if sync.enabled {
+                Label("Etkin", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green).font(.subheadline.weight(.semibold))
+                if let profile = sync.profile {
+                    Text("Hedef: \(profile.endpoint)").font(.caption).textSelection(.enabled)
+                    DisclosureGroup("Onaylı veri türleri (\(profile.metrics.count))") {
+                        ForEach(HealthMetric.allCases.filter { profile.metrics.contains($0) }) { metric in
+                            Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    Text("Kayıtlı izin cihaz açıldığında kontrol edilecek.").font(.caption)
+                }
+                if let last = sync.lastAttempt {
+                    Text("Son deneme: \(last.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                }
+                if let success = sync.lastSuccess {
+                    Text("Son başarılı HTTP aktarımı: \(success.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                }
+                if let status = sync.status { Text(status).font(.caption).foregroundStyle(.secondary) }
+                if let warning = sync.scheduleWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                }
+                Button {
+                    Task { await sync.runIfDue(force: true) }
+                } label: {
+                    Label(sync.running ? "Aktarılıyor…" : "Şimdi senkronize et", systemImage: "arrow.clockwise")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(sync.running || model.busy)
+                if sync.running { ProgressView() }
+                Button("Otomatik aktarımı durdur", role: .destructive) {
+                    accepted = false
+                    model.stopAutomaticSync()
+                }
+                .buttonStyle(.bordered)
+                Text("Durdurmak gelecekteki gönderimleri iptal eder; başlamış bir HTTP isteği karşı tarafa ulaşmış olabilir.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Kapalı").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                if let endpoint = try? EndpointValidator.url(from: model.endpoint) {
+                    Text("Hedef: \(endpoint.absoluteString)").font(.caption).textSelection(.enabled)
+                } else {
+                    Text("Önce geçerli bir HTTPS adresi gir.").font(.caption)
+                }
+                Text("Otomatik aktarım için Bearer anahtarı zorunludur. Aktarım sekmesindeki seçili türler bu izne sabitlenir.")
+                    .font(.caption).foregroundStyle(.secondary)
+                DisclosureGroup("Gönderilecek veri türleri (\(model.selected.count))") {
+                    ForEach(HealthMetric.available.filter { model.selected.contains($0) }) { metric in
+                        Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                Toggle("Bu hedefin sağlık/fitness hizmeti olduğunu ve listelenen verilerin düzenli olarak gönderilmesini onaylıyorum.", isOn: $accepted)
+                    .font(.subheadline)
+                Button {
+                    let consent = accepted
+                    accepted = false
+                    Task { await model.enableAutomaticSync(consent: consent) }
+                } label: {
+                    Label("Etkinleştir ve ilk aktarımı dene", systemImage: "checkmark.shield")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!accepted || model.busy || sync.running || model.selected.isEmpty ||
+                          model.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                          (try? EndpointValidator.url(from: model.endpoint)) == nil)
+            }
+            Text("Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .onChange(of: model.endpoint) { _, _ in accepted = false }
+        .onChange(of: model.token) { _, _ in accepted = false }
+        .onChange(of: model.selected) { _, _ in accepted = false }
+        .onChange(of: sync.enabled) { _, _ in accepted = false }
+    }
+}

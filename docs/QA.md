@@ -42,3 +42,12 @@ Proje yapılandırması ve kaynak tutarlılığı kontrol edilmiş, GitHub Actio
 - [ ] Gerçek cihazda EKG/rota/odyogram/ruh hali kayıtları mevcutsa JSON ayrıntıları doğrulanıyor.
 - [ ] 200.000 seri noktası sınırında sessiz kesme yapılmıyor.
 - [ ] Başarısız tür sorguları uyarıda ve JSON readIssues alanında gösteriliyor.
+
+
+## 1.2 fiziksel iPhone kontrolü
+
+- Özet: bugün / 7 / 30 gün; izin verilen ve olmayan türler; boş kayıt için —; uyku süreleri ve kaynak farklılıkları; özet temizleme; paylaşım yapılmadığını doğrula.
+- Otomatik aktarım başlangıçta kapalı olmalı. Sentetik test hizmeti (yetkili sağlık servisi, HTTPS ve test Bearer anahtarı) ile hedefi/türleri onayla; ilk deneme, son deneme ve son başarılı HTTP zamanlarını kontrol et.
+- Hedef/anahtar düzenlendiğinde izin kapansın. Seçim sonradan değişse bile onaylı otomatik kapsam değişmesin. Durdur ve yeniden aç: etkin olmadan ağ isteği yapılmamalı.
+- 4xx/5xx, bağlantı kesintisi, kısmi okuma, hiç kayıt olmaması, cihaz kilidi, arka plan yenileme kapalı; başarı yanlış gösterilmemeli. Alıcı UUID ile yinelenen kayıtları tekilleştirmeli.
+- Arka plan görevlerinin zamanlaması cihazda gözlemlenmeli; belirli saatte kesin çalışma beklenmemeli. 48 saatten eski boşluklar ve silmeler manuel yönetilir.
