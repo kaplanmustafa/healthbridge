@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit, UnauthorizedException, Forbi
 import { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { encryptionKey, newToken, tokenHash } from './security';
+import { previewMode } from './preview';
 
 export type Scope = 'manage' | 'upload' | 'read';
 export interface Grant { id: string; owner_id: string; scope: Scope; metrics: string[] | null }
@@ -22,6 +23,9 @@ CREATE TABLE IF NOT EXISTS hb_records (
   payload bytea NOT NULL, preview bytea NOT NULL, PRIMARY KEY(owner_id,record_id), CHECK(end_at >= start_at)
 );
 CREATE INDEX IF NOT EXISTS hb_records_metric_time ON hb_records(owner_id,metric,start_at,record_id);
+CREATE TABLE IF NOT EXISTS hb_preview_bootstrap (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton)
+);
 `;
 @Injectable()
 export class Database implements OnModuleInit, OnModuleDestroy {
@@ -36,6 +40,19 @@ export class Database implements OnModuleInit, OnModuleDestroy {
     await this.transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(183947201)');
       await client.query(ddl);
+      const bootstrap = await client.query('SELECT singleton FROM hb_preview_bootstrap');
+      const preview = previewMode();
+      if (!preview && bootstrap.rowCount) throw new Error('A preview database cannot be used as a regular database');
+      if (preview && !bootstrap.rowCount) {
+        const hash = process.env.HEALTHBRIDGE_PREVIEW_OWNER_HASH ?? '';
+        if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('A valid locally generated preview owner hash is required for first boot');
+        const existing = await client.query('SELECT id FROM hb_users LIMIT 1');
+        if (existing.rowCount) throw new Error('Preview must use a fresh database');
+        const ownerId = randomUUID();
+        await client.query('INSERT INTO hb_users(id) VALUES($1)', [ownerId]);
+        await client.query("INSERT INTO hb_tokens(id,owner_id,token_hash,scope,label,metrics) VALUES($1,$2,$3,'manage','Preview management',NULL)", [randomUUID(),ownerId,Buffer.from(hash,'hex')]);
+        await client.query('INSERT INTO hb_preview_bootstrap(singleton) VALUES(true)');
+      }
     });
   }
   async onModuleDestroy() { await this.pool.end(); }
@@ -65,6 +82,7 @@ export class Database implements OnModuleInit, OnModuleDestroy {
     return {id, token, scope, label, metrics, expiresAt};
   }
   async createUser() {
+    if (previewMode()) throw new Error('Preview has one bootstrapped owner');
     return this.transaction(async c => {
       const ownerId = randomUUID();
       await c.query('INSERT INTO hb_users(id) VALUES($1)',[ownerId]);

@@ -2,6 +2,8 @@
 
 A NestJS + PostgreSQL companion for HealthBridge iOS 1.2. It receives the existing JSON v2 export and lets separately authorized clients read the same records. **No hosted service or Apple credentials are included.** The repository contains synthetic examples only.
 
+A free cloud test deployment is described in [RENDER-PREVIEW.md](RENDER-PREVIEW.md). Its public endpoint accepts **only the exact synthetic fixture**, never actual health exports.
+
 ## Development / test
 
 Node 22+ (CI and Docker use Node 24) and PostgreSQL 17.
