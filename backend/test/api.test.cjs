@@ -1,0 +1,126 @@
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomBytes}=require('node:crypto');
+const {readFileSync}=require('node:fs');
+const {resolve}=require('node:path');
+const {seal,unseal,tokenHash,newToken}=require('../dist/security');
+const {parseExport,metrics}=require('../dist/schema');
+const example=JSON.parse(readFileSync(resolve(__dirname,'../../docs/example-export-v2.json'),'utf8'));
+const clone=()=>structuredClone(example);
+test('schema accepts iOS v2 example and validates dates, IDs, metrics',()=>{
+  assert.equal(parseExport(clone()).records.length,3);
+  for(const mutate of [
+    b=>b.schemaVersion=1,
+    b=>b.records[0].startDate='bad',
+    b=>b.records[0].endDate='2025-01-01T00:00:00Z',
+    b=>b.records.push(b.records[0]),
+    b=>b.selectedMetrics=['sleep'],
+    b=>b.rangeEndExclusive=b.rangeStart
+  ]){const b=clone();mutate(b);assert.throws(()=>parseExport(b));}
+  assert.ok(metrics.length>=190);
+});
+test('AES-GCM authenticates ownership, metric and ciphertext',()=>{
+  const key=randomBytes(32),r=example.records[0],enc=seal(key,'a',r.id,r.metric,r);
+  assert.deepEqual(unseal(key,'a',r.id,r.metric,enc),r);
+  assert.notDeepEqual(seal(key,'a',r.id,r.metric,r),enc);
+  assert.throws(()=>unseal(key,'b',r.id,r.metric,enc));
+  assert.throws(()=>unseal(key,'a',r.id,'sleep',enc));
+  enc[30]^=1;
+  assert.throws(()=>unseal(key,'a',r.id,r.metric,enc));
+  assert.equal(tokenHash(newToken()).length,32);
+});
+test('PostgreSQL integration: owner and metric isolation, pagination, idempotency, revocation and erasure', async t=>{
+  // Never use a production database for tests. CI provisions an isolated database.
+  assert.ok(process.env.TEST_DATABASE_URL, 'TEST_DATABASE_URL required for integration test');
+  const url=new URL(process.env.TEST_DATABASE_URL);
+  assert.equal(url.pathname,'/healthbridge_test','Use dedicated test database only');
+  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
+  process.env.HEALTHBRIDGE_ENCRYPTION_KEY=randomBytes(32).toString('base64');
+  const {createApp}=require('../dist/main');
+  const {Database}=require('../dist/db');
+  const app=await createApp();
+  try{
+    await app.listen(0,'127.0.0.1');
+    const base=await app.getUrl(),db=app.get(Database);
+    const A=await db.createUser(),B=await db.createUser();
+    async function req(method,path,token,body,status){
+      const headers={};
+      if(token)headers.Authorization='Bearer '+token;
+      if(body!==undefined) headers['Content-Type']='application/json';
+      const r=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+      const data=await r.json();
+      assert.equal(r.status,status,method+' '+path+' '+JSON.stringify(data));
+      assert.equal(r.headers.get('cache-control'),'no-store');
+      return data;
+    }
+    const expiry=new Date(Date.now()+86400000).toISOString();
+    const issue=(owner,scope,metrics)=>req('POST','/v1/tokens',owner.token,{scope,label:'Synthetic test',metrics,expiresAt:expiry},201);
+    const uploadA=await issue(A,'upload',example.selectedMetrics);
+    const readA=await issue(A,'read',['steps']);
+    const readAllA=await issue(A,'read',example.selectedMetrics);
+    const uploadB=await issue(B,'upload',example.selectedMetrics);
+    const readB=await issue(B,'read',['steps']);
+    const range='?from=2025-12-31T21:00:00Z&to=2026-01-01T21:00:00Z';
+    const steps='/v1/health/steps'+range;
+    await t.test('requires auth and respects token scopes',async()=>{
+      await req('GET',steps,null,undefined,401);
+      await req('GET',steps,uploadA.token,undefined,403);
+      await req('POST','/v1/health/sync',readA.token,clone(),403);
+      const scoped=await issue(A,'upload',['sleep']);
+      await req('POST','/v1/health/sync',scoped.token,clone(),403);
+      await req('GET','/v1/health/sleep'+range,readA.token,undefined,403);
+      const list=await req('GET','/v1/health/metrics',readA.token,undefined,200);
+      assert.deepEqual(list.metrics,['steps']);
+    });
+    await t.test('repeat delivery updates rather than duplicates; transactional invalid batch',async()=>{
+      await req('POST','/api/health',uploadA.token,clone(),201);
+      await req('POST','/v1/health/sync',uploadA.token,clone(),201);
+      const a=await req('GET',steps,readA.token,undefined,200);
+      assert.equal(a.records.length,1);
+      assert.equal(a.records[0].value,350);
+      const bad=clone();bad.records[0].metric='sleep';
+      await req('POST','/v1/health/sync',uploadA.token,bad,409);
+      const invalid=clone();invalid.records[0].id='bad';
+      await req('POST','/v1/health/sync',uploadA.token,invalid,400);
+      assert.equal((await req('GET',steps,readA.token,undefined,200)).records[0].value,350);
+    });
+    await t.test('same UUID in another user is independent and ciphertext has no plaintext',async()=>{
+      assert.equal((await req('GET',steps,readB.token,undefined,200)).records.length,0);
+      const b=clone();b.records[0].value=42;
+      await req('POST','/v1/health/sync',uploadB.token,b,201);
+      assert.equal((await req('GET',steps,readB.token,undefined,200)).records[0].value,42);
+      assert.equal((await req('GET',steps,readA.token,undefined,200)).records[0].value,350);
+      const {rows}=await db.pool.query('SELECT payload,preview FROM hb_records WHERE owner_id=$1',[A.ownerId]);
+      assert.equal(rows.length,3);
+      for(const row of rows){assert.ok(!row.payload.includes(Buffer.from('Synthetic Example')));assert.ok(!row.preview.includes(Buffer.from('Synthetic Example')));}
+    });
+    await t.test('paginated reads, detail restrictions, raw summary',async()=>{
+      const b=clone();b.records=[{...b.records[0],id:'44444444-4444-4444-8444-444444444444'}];
+      await req('POST','/v1/health/sync',uploadA.token,b,201);
+      const page=await req('GET',steps+'&limit=1',readA.token,undefined,200);
+      assert.equal(page.records.length,1);assert.ok(page.nextCursor);
+      const second=await req('GET',steps+'&limit=1&cursor='+page.nextCursor,readA.token,undefined,200);
+      assert.equal(second.records.length,1);assert.equal(second.nextCursor,null);
+      assert.notEqual(second.records[0].id,page.records[0].id);
+      const sleep=example.records[2];
+      await req('GET','/v1/health/records/'+sleep.id,readA.token,undefined,404);
+      assert.deepEqual(await req('GET','/v1/health/records/'+sleep.id,readAllA.token,undefined,200),sleep);
+      const summary=await req('GET','/v1/health/summary'+range,readA.token,undefined,200);
+      assert.equal(summary.metrics.length,1);assert.equal(summary.metrics[0].recordCount,2);
+    });
+    await t.test('token listings never reveal keys; revoke and delete owner data',async()=>{
+      const list=await req('GET','/v1/tokens',A.token,undefined,200);
+      assert.ok(!JSON.stringify(list).includes(uploadA.token));
+      await req('DELETE','/v1/tokens/'+readA.id,B.token,undefined,404);
+      await req('DELETE','/v1/tokens/'+readA.id,A.token,undefined,200);
+      await req('GET',steps,readA.token,undefined,401);
+      await req('DELETE','/v1/health/records',A.token,{confirm:'no'},400);
+      const erased=await req('DELETE','/v1/health/records',A.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
+      assert.equal(erased.deleted,4);
+      await req('POST','/v1/health/sync',uploadA.token,clone(),401);
+      assert.equal((await req('GET',steps,readB.token,undefined,200)).records[0].value,42);
+      const r=await db.pool.query('SELECT count(*)::int AS count FROM hb_records WHERE owner_id=$1',[A.ownerId]);
+      assert.equal(r.rows[0].count,0);
+    });
+  }finally{await app.close();}
+});
