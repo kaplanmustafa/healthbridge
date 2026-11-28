@@ -4,6 +4,7 @@ on:
     paths:
       - 'backend/**'
       - 'render.yaml'
+      - 'render-neon.yaml'
       - '.dockerignore'
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'
@@ -12,6 +13,7 @@ on:
     paths:
       - 'backend/**'
       - 'render.yaml'
+      - 'render-neon.yaml'
       - '.dockerignore'
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'

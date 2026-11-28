@@ -28,7 +28,7 @@ export async function createApp() {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     // Single-instance preview traffic cap; production needs a distributed edge limiter.
-    if(preview && !(req.method==='GET' && req.path==='/healthz')){
+    if(preview && !(req.method==='GET' && ['/healthz','/livez'].includes(req.path))){
       const now=Date.now();
       if(now-windowStart>=60000){windowStart=now;requests=0;}
       if(++requests>120){res.setHeader('Retry-After','60');res.status(429).json({statusCode:429,message:'Too many requests'});return;}

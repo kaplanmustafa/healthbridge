@@ -29,6 +29,8 @@ function object(body: unknown): Record<string, unknown> {
 @Controller()
 export class Api {
   constructor(private readonly db: Database) {}
+  @Get('livez')
+  live() { return {status:'ok',mode:previewMode()?'synthetic-preview':'self-hosted'}; }
   @Get('healthz')
   async health() { await this.db.pool.query('SELECT 1'); return {status:'ok',mode:previewMode()?'synthetic-preview':'self-hosted'}; }
   @Post(['v1/health/sync','api/health'])

@@ -164,6 +164,7 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
       return r.json();
     }
     assert.deepEqual(await req('GET','/healthz',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
+    assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     await req('GET','/v1/tokens',null,undefined,401);
     const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
     const nonFixture=clone();nonFixture.records[0].value=351;
@@ -195,5 +196,22 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     for(const k of keys){if(env[k]===undefined)delete process.env[k];else process.env[k]=env[k];}
     if(created) await admin.query('DROP DATABASE "'+database+'" WITH (FORCE)');
     await admin.end();
+  }
+});
+
+test('external database requires verified TLS without URL overrides',()=>{
+  const {databaseUrl}=require('../dist/db');
+  const original=process.env.DATABASE_URL, flag=process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS;
+  try {
+    process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS='true';
+    for(const q of ['','?sslmode=require','?sslmode=disable','?sslmode=verify-full&sslmode=disable','?sslmode=verify-full&uselibpqcompat=true']){
+      process.env.DATABASE_URL='postgresql://example:synthetic@db.example.test/db'+q;
+      assert.throws(databaseUrl,/requires sslmode=verify-full/);
+    }
+    process.env.DATABASE_URL='postgresql://example:synthetic@db.example.test/db?sslmode=verify-full';
+    assert.equal(databaseUrl(),process.env.DATABASE_URL);
+  } finally {
+    if(original===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=original;
+    if(flag===undefined)delete process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS;else process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS=flag;
   }
 });

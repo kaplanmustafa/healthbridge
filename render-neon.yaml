@@ -1,0 +1,23 @@
+# Long-lived free-tier alternative. Select this Blueprint path instead of render.yaml.
+# Synthetic preview only. Supply the Neon Free connection URL with sslmode=verify-full.
+services:
+  - type: web
+    name: healthbridge-neon-preview
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /livez
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS
+        value: "true"
+      - key: HEALTHBRIDGE_ENCRYPTION_KEY
+        generateValue: true
+      - key: HEALTHBRIDGE_PREVIEW_ONLY
+        value: "true"
+      - key: HEALTHBRIDGE_PREVIEW_OWNER_HASH
+        sync: false

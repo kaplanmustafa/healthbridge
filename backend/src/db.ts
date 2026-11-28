@@ -4,6 +4,22 @@ import { randomUUID } from 'node:crypto';
 import { encryptionKey, newToken, tokenHash } from './security';
 import { previewMode } from './preview';
 
+// Require certificate and hostname verification when connecting to a third-party DB.
+export function databaseUrl(): string {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) throw new Error('DATABASE_URL required');
+  if (process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS === 'true') {
+    const url = new URL(raw);
+    if (!['postgres:','postgresql:'].includes(url.protocol) ||
+        url.searchParams.getAll('sslmode').length !== 1 ||
+        url.searchParams.get('sslmode') !== 'verify-full' ||
+        ['ssl','sslcert','sslkey','sslrootcert','uselibpqcompat'].some(k=>url.searchParams.has(k))) {
+      throw new Error('External database requires sslmode=verify-full');
+    }
+  }
+  return raw;
+}
+
 export type Scope = 'manage' | 'upload' | 'read';
 export interface Grant { id: string; owner_id: string; scope: Scope; metrics: string[] | null }
 const ddl = `
@@ -32,8 +48,7 @@ export class Database implements OnModuleInit, OnModuleDestroy {
   readonly key = encryptionKey();
   readonly pool: Pool;
   constructor() {
-    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required');
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 5000, statement_timeout: 30000 });
+    this.pool = new Pool({ connectionString: databaseUrl(), max: 10, connectionTimeoutMillis: 10000, idleTimeoutMillis: 10000, statement_timeout: 30000 });
     this.pool.on('error', () => { console.error('Database pool connection error'); });
   }
   async onModuleInit() {
