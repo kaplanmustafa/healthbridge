@@ -18,6 +18,9 @@
   <key>NSHealthUpdateUsageDescription</key>
   <string>HealthBridge, seçtiğin sağlık kayıtlarını önizlemek ve dışa aktarmak için Sağlık erişimini kullanır. Sağlık kayıtlarını güncellemez veya yeni kayıt yazmaz.</string>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+  <key>UIBackgroundModes</key><array><string>fetch</string></array>
+  <key>BGTaskSchedulerPermittedIdentifiers</key>
+  <array><string>com.kaplanmustafa.healthbridge.refresh</string></array>
   <key>UILaunchScreen</key><dict/>
   <key>UISupportedInterfaceOrientations</key>
   <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

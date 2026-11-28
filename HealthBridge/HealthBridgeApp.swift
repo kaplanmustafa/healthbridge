@@ -9,5 +9,8 @@ struct HealthBridgeApp: App {
         WindowGroup {
             MainView(model: model)
         }
+        .backgroundTask(.appRefresh(AutomaticSync.taskIdentifier)) {
+            await model.autoSync.runIfDue()
+        }
     }
 }

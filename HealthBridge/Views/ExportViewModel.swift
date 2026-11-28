@@ -3,6 +3,8 @@ import SwiftUI
 
 @MainActor
 final class ExportViewModel: ObservableObject {
+    let autoSync = AutomaticSync()
+    let summary = SummaryViewModel()
     @Published var selected = HealthMetric.suggested { didSet { invalidatePreview() } }
     @Published var startDate = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date() { didSet { invalidatePreview() } }
     @Published var endDate = Date() { didSet { invalidatePreview() } }
@@ -15,6 +17,7 @@ final class ExportViewModel: ObservableObject {
     @Published var endpoint: String = UserDefaults.standard.string(forKey: "healthbridge.endpoint") ?? "" {
         didSet {
             if oldValue != endpoint {
+                stopAutoSyncIfEnabled()
                 consent = false
                 // Never reuse a saved credential for a changed destination.
                 token = ""
@@ -22,7 +25,14 @@ final class ExportViewModel: ObservableObject {
             }
         }
     }
-    @Published var token = "" { didSet { if oldValue != token { consent = false } } }
+    @Published var token = "" {
+        didSet {
+            if oldValue != token {
+                stopAutoSyncIfEnabled()
+                consent = false
+            }
+        }
+    }
     @Published var consent = false
     @Published private(set) var apiStatus: String?
     @Published private(set) var permissionRequested = false
@@ -99,12 +109,47 @@ final class ExportViewModel: ObservableObject {
     }
 
     func clearConnection() {
+        stopAutomaticSync()
         endpoint = ""
         token = ""
         consent = false
         apiStatus = nil
         UserDefaults.standard.removeObject(forKey: "healthbridge.endpoint")
         do { try TokenVault.delete() } catch { alert = error.localizedDescription }
+    }
+
+    private func stopAutoSyncIfEnabled() {
+        if autoSync.enabled { stopAutomaticSync() }
+    }
+
+    func stopAutomaticSync() {
+        do { try autoSync.disable() }
+        catch { alert = "Otomatik aktarım devre dışı bırakıldı, ancak kayıtlı anahtar silinemedi. Tekrar kaldırmayı dene." }
+    }
+
+    func enableAutomaticSync(consent: Bool) async {
+        guard consent, !busy, !autoSync.enabled, !autoSync.running else { return }
+        let metrics = selected
+        let originalEndpoint = endpoint
+        let originalToken = token
+        busy = true
+        defer { busy = false }
+        do {
+            let url = try EndpointValidator.url(from: originalEndpoint)
+            let grant = AutomaticSyncProfile(id: UUID(), endpoint: url.absoluteString,
+                                             token: originalToken.trimmingCharacters(in: .whitespacesAndNewlines),
+                                             metricIDs: metrics.map(\.rawValue).sorted())
+            try grant.validate()
+            try await service.requestReadAccess(to: metrics)
+            try Task.checkCancellation()
+            guard endpoint == originalEndpoint, token == originalToken, selected == metrics else { return }
+            try TokenVault.save(grant.token, endpoint: grant.endpoint)
+            UserDefaults.standard.set(grant.endpoint, forKey: "healthbridge.endpoint")
+            try autoSync.enable(grant)
+            await autoSync.runIfDue(force: true)
+        } catch {
+            alert = error.localizedDescription
+        }
     }
 
     func send() async {

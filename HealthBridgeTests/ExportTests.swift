@@ -121,4 +121,60 @@ final class ExportTests: XCTestCase {
         XCTAssertThrowsError(try ExportService.csv(export))
         XCTAssertThrowsError(try ExportService.json(export))
     }
+
+    func testAutomaticSyncGrantValidationAndReplayWindow() throws {
+        let endpoint = "https://example.org/api/health"
+        let valid = AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "test-only",
+                                         metricIDs: ["steps", "sleep"])
+        XCTAssertNoThrow(try valid.validate())
+        XCTAssertEqual(valid.metrics, Set([HealthMetric.steps, .sleep]))
+        for grant in [
+            AutomaticSyncProfile(id: UUID(), endpoint: "http://example.org", token: "test-only", metricIDs: ["steps"]),
+            AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "", metricIDs: ["steps"]),
+            AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "bad\nkey", metricIDs: ["steps"]),
+            AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "test-only", metricIDs: []),
+            AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "test-only", metricIDs: ["steps", "steps"]),
+            AutomaticSyncProfile(id: UUID(), endpoint: endpoint, token: "test-only", metricIDs: ["not-a-metric"])
+        ] {
+            XCTAssertThrowsError(try grant.validate())
+        }
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let window = AutomaticSyncProfile.window(endingAt: now)
+        XCTAssertEqual(window.duration, 48 * 3600, accuracy: 0.01)
+        XCTAssertEqual(window.end, now)
+        XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: true), 6 * 3600)
+        XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: false), 3600)
+    }
+
+    func testSummaryPeriodsUseLocalCalendarDaysThroughNow() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 15)))
+        for period in SummaryPeriod.allCases {
+            let window = period.window(now: now, calendar: calendar)
+            XCTAssertEqual(window.end, now)
+            XCTAssertEqual(window.start, calendar.date(byAdding: .day, value: 1 - period.rawValue, to: calendar.startOfDay(for: now)))
+        }
+    }
+
+    func testSleepSummaryClipsAndUnionsOverlappingAsleepRows() throws {
+        let origin = Date(timeIntervalSince1970: 1_700_000_000)
+        func row(_ start: Double, _ end: Double, _ category: String, source: String = "watch") -> HealthRecord {
+            HealthRecord(id: UUID(), metric: "sleep", startDate: origin.addingTimeInterval(start * 60),
+                         endDate: origin.addingTimeInterval(end * 60), value: end - start, unit: "min",
+                         category: category, categoryCode: nil, sourceName: source,
+                         sourceBundleIdentifier: source, workoutDurationSeconds: nil)
+        }
+        let window = DateInterval(start: origin, end: origin.addingTimeInterval(3600))
+        let rows = [
+            row(-30, 20, "asleepCore"),
+            row(10, 40, "asleepREM", source: "phone"),
+            row(30, 45, "inBed"),
+            row(40, 50, "awake"),
+            row(50, 90, "asleepDeep")
+        ]
+        XCTAssertEqual(try XCTUnwrap(SleepSummary.minutes(records: rows, window: window)), 50, accuracy: 0.001)
+        XCTAssertNil(SleepSummary.minutes(records: [row(0, 60, "inBed")], window: window))
+        XCTAssertNil(SleepSummary.minutes(records: [], window: window))
+    }
 }
