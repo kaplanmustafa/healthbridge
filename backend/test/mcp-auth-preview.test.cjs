@@ -1,0 +1,71 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createServer}=require('node:http');
+const {generateKeyPairSync,sign}=require('node:crypto');
+const express=require('express');
+const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
+const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
+const {authPreviewConfig,installAuthPreview}=require('../dist/mcp-auth-preview');
+const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const close=server=>new Promise(resolve=>server.close(resolve));
+const origin=server=>'http://127.0.0.1:'+server.address().port;
+
+test('OAuth preview is disabled by default and cannot enable real-data mode',()=>{
+  const old={...process.env};
+  try{
+    delete process.env.HEALTHBRIDGE_AUTH_PREVIEW_ENABLED;
+    assert.equal(authPreviewConfig(),undefined);
+    process.env.HEALTHBRIDGE_AUTH_PREVIEW_ENABLED='true';
+    process.env.HEALTHBRIDGE_PREVIEW_ONLY='false';
+    assert.throws(authPreviewConfig,/synthetic mode/);
+    process.env.HEALTHBRIDGE_PREVIEW_ONLY='true';
+    assert.throws(authPreviewConfig,/configuration missing/);
+    process.env.HEALTHBRIDGE_AUTH_PREVIEW_ISSUER='https://issuer.example/auth';
+    process.env.HEALTHBRIDGE_AUTH_PREVIEW_RESOURCE='https://mcp.example/mcp/auth-preview';
+    assert.equal(authPreviewConfig().resource,'https://mcp.example/mcp/auth-preview');
+    process.env.HEALTHBRIDGE_AUTH_PREVIEW_RESOURCE='https://mcp.example/mcp';
+    assert.throws(authPreviewConfig,/Invalid OAuth preview/);
+  }finally{process.env=old;}
+});
+
+test('OAuth SDK signed-token guard rejects anonymous, forged, expired, wrong issuer/audience, no scope; valid token sees only synthetic tools',async()=>{
+  const keys=generateKeyPairSync('ed25519');
+  const wrongKey=generateKeyPairSync('ed25519').privateKey;
+  const jwk={...keys.publicKey.export({format:'jwk'}),kid:'test-key',alg:'EdDSA',use:'sig'};
+  let issuer,resource;
+  const idp=createServer((req,res)=>{
+    res.setHeader('Content-Type','application/json');
+    if(req.url==='/auth/.well-known/oauth-authorization-server'||req.url==='/auth/.well-known/openid-configuration')return res.end(JSON.stringify({issuer,jwks_uri:issuer+'/jwks',authorization_endpoint:issuer+'/authorize',token_endpoint:issuer+'/token'}));
+    if(req.url==='/auth/jwks')return res.end(JSON.stringify({keys:[jwk]}));
+    res.writeHead(404).end();
+  });
+  const app=express();app.use(express.json({limit:'32kb'}));
+  const server=createServer(app);
+  await listen(idp);await listen(server);
+  issuer=origin(idp)+'/auth';resource=origin(server)+'/mcp/auth-preview';
+  try{
+    installAuthPreview(app,{issuer,resource});
+    const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+    const make=(extra={},key=keys.privateKey)=>{
+      const now=Math.floor(Date.now()/1000);
+      const input=enc({alg:'EdDSA',kid:'test-key',typ:'JWT'})+'.'+enc({iss:issuer,aud:resource,sub:'synthetic-account',client_id:'test-client',scope:'openid',iat:now,exp:now+600,...extra});
+      return input+'.'+sign(null,Buffer.from(input),key).toString('base64url');
+    };
+    const call=async(token,extra={})=>fetch(resource,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',...(token?{Authorization:'Bearer '+token}:{}),...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})});
+    const anonymous=await call();assert.equal(anonymous.status,401);assert.match(anonymous.headers.get('www-authenticate'),/resource_metadata/);
+    const metadata=await fetch(origin(server)+'/.well-known/oauth-protected-resource/mcp/auth-preview');assert.equal(metadata.status,200);const meta=await metadata.json();assert.equal(meta.resource,resource);assert.deepEqual(meta.authorization_servers,[issuer]);
+    for(const token of [make({},wrongKey),make({exp:Math.floor(Date.now()/1000)-10}),make({exp:undefined}),make({iss:issuer+'/other'}),make({aud:'https://wrong.example/mcp'}),make({aud:[resource,'https://wrong.example/mcp']}),make({sub:undefined})]){const r=await call(token);assert.equal(r.status,401,await r.text());}
+    assert.equal((await call(make({scope:'profile'}))).status,403);
+    assert.equal((await call(make(),{Origin:'https://evil.example'})).status,403);
+    const client=new Client({name:'OAuth test',version:'1.0.0'});
+    try{
+      await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+make()}}}));
+      const {tools}=await client.listTools();assert.equal(tools.length,3);assert.ok(tools.every(t=>t.annotations.readOnlyHint));
+      const response=await client.callTool({name:'healthbridge_get_sample_records',arguments:{metric:'steps'}});assert.equal(response.structuredContent.synthetic,true);assert.equal(response.structuredContent.records[0].value,350);assert.ok(!JSON.stringify(response).includes('synthetic-account'));
+      assert.equal((await client.callTool({name:'healthbridge_get_sample_records',arguments:{metric:'steps',owner:'other'}})).isError,true);
+    }finally{await client.close();}
+    const login=await fetch(origin(server)+'/auth-preview/sign-in');assert.equal(login.status,200);assert.match(login.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.match(await login.text(),/sentetik test kayıtları/);
+    const script=await fetch(origin(server)+'/auth-preview/client.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);
+    const consent=await fetch(origin(server)+'/auth-preview/consent');assert.equal(consent.status,200);assert.match(await consent.text(),/İzin ver/);
+  }finally{await close(server);await close(idp);}
+});

@@ -7,6 +7,7 @@ import { Database } from './db';
 import { Api } from './api';
 import { previewMode } from './preview';
 import { PreviewMcpController } from './mcp-preview';
+import { installAuthPreview } from './mcp-auth-preview';
 
 @Module({controllers:[Api,PreviewMcpController],providers:[Database]})
 class AppModule {}
@@ -37,6 +38,7 @@ export async function createApp() {
     next();
   });
   app.useBodyParser('json',{limit:preview?'32kb':'25mb',inflate:false});
+  installAuthPreview(app);
   app.useGlobalFilters(new SafeErrors());
   try { await app.init(); } catch(e) { await app.close().catch(async()=>{await app.get(Database).pool.end().catch(()=>undefined);}); throw e; }
   const server=app.getHttpServer();
