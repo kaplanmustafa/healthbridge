@@ -6,13 +6,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && esbuild src/auth-ui.mjs --bundle --platform=browser --minify --outfile=dist/auth-ui.js",
     "start": "node dist/main.js",
     "create-user": "node dist/create-user.js",
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@neon/auth": "0.8.2",
+    "@neon/oauth": "0.3.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
@@ -27,6 +29,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.5",
+    "esbuild": "0.28.2",
     "typescript": "^5.9.3"
   }
 }

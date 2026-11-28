@@ -32,3 +32,7 @@ Test soruları:
 Bu plugin kişisel sağlık senkronizasyonu veya tıbbi öneri aracı değildir. Gerçek veriler için yeni, erişimi yetkilendirilmiş ve denetlenmiş bir dağıtım, hesap bazlı kimlik doğrulama (MCP OAuth 2.1), ayrı anahtar/scope, rıza, geri alma/silme, veri aktarımı/mahremiyet incelemesi ve dayanıklı veri saklama gereklidir. Önizleme veritabanı üretime dönüştürülmemelidir. Yayın ve hesap yönetimi ayrıca yetkilendirilmelidir.
 
 Resmi OpenAI dokümanları: https://developers.openai.com/plugins/build/mcp-server , https://developers.openai.com/plugins/deploy/connect-chatgpt , https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+
+## OAuth önizleme (geliştirme)
+
+Ayrı, opt-in sentetik kimlik doğrulama prototipi: [OAUTH-PREVIEW.md](OAUTH-PREVIEW.md). Mevcut anonim sentetik plugin ve gerçek veri aktarımı bu aşamada değişmez.
