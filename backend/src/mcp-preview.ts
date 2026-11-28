@@ -30,25 +30,35 @@ function result<T extends Record<string, unknown>>(data: T) {
 }
 
 /** No database, user credentials, HealthKit input, free-text query or mutation is reachable. */
-export function createPreviewMcpServer() {
-  const server = new McpServer({name:'healthbridge-synthetic-preview',version:'1.0.0'}, {
+export interface PreviewOAuthGate { verified: boolean; challenge: string }
+export function createPreviewMcpServer(gate?: PreviewOAuthGate) {
+  const server = new McpServer({name:gate?'healthbridge-authenticated-synthetic-preview':'healthbridge-synthetic-preview',version:'1.0.0'}, {
     instructions: disclaimer + ' Use only for testing the HealthBridge plugin connection.'
   });
-  server.registerTool('healthbridge_preview_status', {
+  // Anonymous discovery exposes descriptors only. All OAuth tool handlers check the verified gate.
+  const register=(name:string,config:Record<string,unknown>,callback:(args:any)=>Promise<unknown>)=>server.registerTool(
+    gate?name.replace('healthbridge_','healthbridge_auth_'):name,
+    {...config,...(gate?{_meta:{securitySchemes:[{type:'oauth2',scopes:['openid']}]}}:{})},
+    async(args:unknown)=>{
+      if(gate&&!gate.verified)return {isError:true,content:[{type:'text',text:'Authentication required for synthetic preview.'}],_meta:{'mcp/www_authenticate':[gate.challenge]}};
+      return callback(args);
+    }
+  );
+  register('healthbridge_preview_status', {
     title:'HealthBridge test connection',
-    description:'Check whether the synthetic-only HealthBridge MCP endpoint is responding. Does not authenticate an account or verify personal data sync.',
+    description:gate?'Check the OAuth-authenticated synthetic preview connection. Does not read personal data or verify personal sync.':'Check whether the synthetic-only HealthBridge MCP endpoint is responding. Does not authenticate an account or verify personal data sync.',
     inputSchema: z.object({}).strict(),
     outputSchema: z.object({...envelope, mode:z.literal('synthetic-preview'), status:z.literal('ok')}),
     annotations:readOnly,
   }, async()=>result({synthetic:true as const,disclaimer,mode:'synthetic-preview' as const,status:'ok' as const}));
-  server.registerTool('healthbridge_list_sample_metrics', {
+  register('healthbridge_list_sample_metrics', {
     title:'List synthetic sample metrics',
     description:'List available measurement types in the fictional demonstration dataset; does not list the user’s available measurements.',
     inputSchema:z.object({}).strict(),
     outputSchema:z.object({...envelope,metrics:z.array(z.enum(sampleMetrics)),rangeStart:z.string(),rangeEndExclusive:z.string()}),
     annotations:readOnly,
   },async()=>result({synthetic:true as const,disclaimer,metrics:[...sampleMetrics],rangeStart:fixture.rangeStart,rangeEndExclusive:fixture.rangeEndExclusive}));
-  server.registerTool('healthbridge_get_sample_records', {
+  register('healthbridge_get_sample_records', {
     title:'Read synthetic sample records',
     description:'Retrieve fictional demo records for steps, bodyFat or sleep. Use only when demonstrating the plugin, never to answer questions about the user’s health.',
     inputSchema:z.object({metric:z.enum(sampleMetrics)}).strict(),

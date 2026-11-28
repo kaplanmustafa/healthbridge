@@ -28,7 +28,7 @@ test('OAuth preview is disabled by default and cannot enable real-data mode',()=
   }finally{process.env=old;}
 });
 
-test('OAuth SDK signed-token guard rejects anonymous, forged, expired, wrong issuer/audience, no scope; valid token sees only synthetic tools',async()=>{
+test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, forged, expired, wrong issuer/audience, no scope; valid token sees only synthetic tools',async()=>{
   const keys=generateKeyPairSync('ed25519');
   const wrongKey=generateKeyPairSync('ed25519').privateKey;
   const jwk={...keys.publicKey.export({format:'jwk'}),kid:'test-key',alg:'EdDSA',use:'sig'};
@@ -52,7 +52,14 @@ test('OAuth SDK signed-token guard rejects anonymous, forged, expired, wrong iss
       return input+'.'+sign(null,Buffer.from(input),key).toString('base64url');
     };
     const call=async(token,extra={})=>fetch(resource,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',...(token?{Authorization:'Bearer '+token}:{}),...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})});
-    const anonymous=await call();assert.equal(anonymous.status,401);assert.match(anonymous.headers.get('www-authenticate'),/resource_metadata/);
+    const challenge=await fetch(resource);assert.equal(challenge.status,401);assert.match(challenge.headers.get('www-authenticate'),/resource_metadata/);
+    const publicClient=new Client({name:'Anonymous scanner',version:'1.0.0'});
+    try{
+      await publicClient.connect(new StreamableHTTPClientTransport(new URL(resource)));
+      const {tools}=await publicClient.listTools();assert.equal(tools.length,3);
+      for(const t of tools){assert.deepEqual(t._meta.securitySchemes,[{type:'oauth2',scopes:['openid']}]);}
+      for(const t of tools){const result=await publicClient.callTool({name:t.name,arguments:t.name.endsWith('records')?{metric:'steps'}:{}});assert.equal(result.isError,true);assert.match(result._meta['mcp/www_authenticate'][0],/resource_metadata/);assert.equal(result.structuredContent,undefined);assert.ok(!JSON.stringify(result).includes('350'));}
+    }finally{await publicClient.close();}
     const metadata=await fetch(origin(server)+'/.well-known/oauth-protected-resource/mcp/auth-preview');assert.equal(metadata.status,200);const meta=await metadata.json();assert.equal(meta.resource,resource);assert.deepEqual(meta.authorization_servers,[issuer]);
     for(const token of [make({},wrongKey),make({exp:Math.floor(Date.now()/1000)-10}),make({exp:undefined}),make({iss:issuer+'/other'}),make({aud:'https://wrong.example/mcp'}),make({aud:[resource,'https://wrong.example/mcp']}),make({sub:undefined})]){const r=await call(token);assert.equal(r.status,401,await r.text());}
     assert.equal((await call(make({scope:'profile'}))).status,403);
@@ -61,10 +68,10 @@ test('OAuth SDK signed-token guard rejects anonymous, forged, expired, wrong iss
     try{
       await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+make()}}}));
       const {tools}=await client.listTools();assert.equal(tools.length,3);assert.ok(tools.every(t=>t.annotations.readOnlyHint));
-      const response=await client.callTool({name:'healthbridge_get_sample_records',arguments:{metric:'steps'}});assert.equal(response.structuredContent.synthetic,true);assert.equal(response.structuredContent.records[0].value,350);assert.ok(!JSON.stringify(response).includes('synthetic-account'));
-      assert.equal((await client.callTool({name:'healthbridge_get_sample_records',arguments:{metric:'steps',owner:'other'}})).isError,true);
+      const response=await client.callTool({name:'healthbridge_auth_get_sample_records',arguments:{metric:'steps'}});assert.equal(response.structuredContent.synthetic,true);assert.equal(response.structuredContent.records[0].value,350);assert.ok(!JSON.stringify(response).includes('synthetic-account'));
+      assert.equal((await client.callTool({name:'healthbridge_auth_get_sample_records',arguments:{metric:'steps',owner:'other'}})).isError,true);
     }finally{await client.close();}
-    const login=await fetch(origin(server)+'/auth-preview/sign-in');assert.equal(login.status,200);assert.match(login.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.match(await login.text(),/sentetik test kayıtları/);
+    const login=await fetch(origin(server)+'/auth-preview/sign-in');assert.equal(login.status,200);assert.match(login.headers.get('content-security-policy'),/frame-ancestors 'none'/);const html=await login.text();assert.match(html,/sentetik test kayıtları/);assert.match(html,/Test hesabı oluştur/);assert.match(html,/E-posta doğrulama kodu/);
     const script=await fetch(origin(server)+'/auth-preview/client.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);
     const consent=await fetch(origin(server)+'/auth-preview/consent');assert.equal(consent.status,200);assert.match(await consent.text(),/İzin ver/);
   }finally{await close(server);await close(idp);}
