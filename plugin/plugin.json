@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "healthbridge-preview",
+  "version": "0.1.0",
+  "description": "Read-only HealthBridge connection demo. Displays only three fictional sample records, never personal Apple Health data.",
+  "repository": "https://github.com/kaplanmustafa/healthbridge",
+  "keywords": ["healthbridge", "synthetic-data", "preview"]
+}

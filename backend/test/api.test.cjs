@@ -53,6 +53,8 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal(r.headers.get('cache-control'),'no-store');
       return data;
     }
+    const nonPreviewMcp=await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
+    assert.equal(nonPreviewMcp.status,404);
     const expiry=new Date(Date.now()+86400000).toISOString();
     const issue=(owner,scope,metrics)=>req('POST','/v1/tokens',owner.token,{scope,label:'Synthetic test',metrics,expiresAt:expiry},201);
     const uploadA=await issue(A,'upload',example.selectedMetrics);
@@ -166,6 +168,23 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     assert.deepEqual(await req('GET','/healthz',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     await req('GET','/v1/tokens',null,undefined,401);
+    const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
+    const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
+    const mcpClient=new MCPClient({name:'preview-integration-test',version:'1.0.0'});
+    try{
+      await mcpClient.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
+      const {tools}=await mcpClient.listTools();
+      assert.equal(tools.length,3);
+      assert.ok(tools.every(t=>t.annotations.readOnlyHint===true));
+      const fixtureReply=await mcpClient.callTool({name:'healthbridge_get_sample_records',arguments:{metric:'steps'}});
+      assert.equal(fixtureReply.structuredContent.synthetic,true);
+      assert.equal(fixtureReply.structuredContent.records[0].value,350);
+    }finally{await mcpClient.close();}
+    const foreign=await fetch(base+'/mcp',{method:'POST',headers:{'Origin':'https://example.org','Content-Type':'application/json'},body:'{}'});
+    assert.equal(foreign.status,403);
+    const stream=await fetch(base+'/mcp');
+    assert.equal(stream.status,405);
+
     const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
     const nonFixture=clone();nonFixture.records[0].value=351;
     await req('POST','/v1/health/sync',token.token,nonFixture,403);

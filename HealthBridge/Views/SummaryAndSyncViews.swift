@@ -176,7 +176,7 @@ struct AutomaticSyncPanel: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!accepted || model.busy || sync.running || model.selected.isEmpty ||
                           model.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                          (try? EndpointValidator.url(from: model.endpoint)) == nil)
+                          (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
             }
             Text("Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -188,5 +188,104 @@ struct AutomaticSyncPanel: View {
         .onChange(of: model.token) { _, _ in accepted = false }
         .onChange(of: model.selected) { _, _ in accepted = false }
         .onChange(of: sync.enabled) { _, _ in accepted = false }
+    }
+}
+
+@MainActor
+struct CloudPreviewPanel: View {
+    @State private var token = ""
+    @State private var accepted = false
+    @State private var running = false
+    @State private var result: String?
+    @State private var succeeded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("HealthBridge bulut önizleme", systemImage: "cloud")
+                    .font(.headline)
+                Spacer()
+                Text("TEST").font(.caption2.bold())
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+            }
+            Text("Ücretsiz test API'si ve Neon veritabanı. Sağlık uygulamandaki kayıtlar okunmaz veya gönderilmez.")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Text(CloudPreviewClient.origin)
+                .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            Button {
+                running = true
+                result = nil
+                Task {
+                    defer { running = false }
+                    do {
+                        try await CloudPreviewClient().check()
+                        succeeded = true
+                        result = "API ve veritabanı erişilebilir • Yalnızca sentetik önizleme"
+                    } catch {
+                        succeeded = false
+                        result = "Bağlantı doğrulanamadı. Ücretsiz sunucu uyku modunda olabilir; biraz sonra tekrar dene."
+                    }
+                }
+            } label: {
+                Label("Bulut bağlantısını test et", systemImage: "checkmark.shield")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(running)
+            DisclosureGroup("Yetkili örnek veri gönderimi") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Yalnızca uygulamaya gömülü 3 yapay kayıt (adım, yağ oranı ve uyku) gönderilir. Bu alan yönetici anahtarı için değildir; süreli upload anahtarı kullan. Anahtar kaydedilmez.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    SecureField("Sentetik test upload anahtarı", text: $token)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    Toggle("Bu 3 yapay kaydın test sunucusuna gönderilmesini onaylıyorum.", isOn: $accepted)
+                        .font(.subheadline)
+                    Button {
+                        let credential = token
+                        let consent = accepted
+                        token = ""
+                        accepted = false
+                        running = true
+                        result = nil
+                        Task {
+                            defer { running = false }
+                            do {
+                                let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
+                                succeeded = true
+                                result = "Sentetik aktarım başarılı • \(count) yapay kayıt kabul edildi"
+                            } catch {
+                                succeeded = false
+                                if case HealthBridgeError.httpError(let code) = error {
+                                    result = "Test tamamlanamadı • HTTP \(code). Anahtarın upload yetkisini ve süresini kontrol et."
+                                } else {
+                                    result = "Test tamamlanamadı. Bağlantıyı ve test anahtarını kontrol et."
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Yapay kayıtları gönder", systemImage: "paperplane")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(running || !accepted || token.isEmpty)
+                }
+                .disabled(running)
+                .padding(.top, 8)
+            }
+            if running { ProgressView("Sunucu yanıtı bekleniyor…").font(.caption) }
+            if let result {
+                Label(result, systemImage: succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(succeeded ? Color.green : Color.orange)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .onChange(of: token) { _, _ in accepted = false }
+        .onDisappear { token = ""; accepted = false }
     }
 }

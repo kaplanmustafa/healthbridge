@@ -6,8 +6,9 @@ import type { Request, Response, NextFunction } from 'express';
 import { Database } from './db';
 import { Api } from './api';
 import { previewMode } from './preview';
+import { PreviewMcpController } from './mcp-preview';
 
-@Module({controllers:[Api],providers:[Database]})
+@Module({controllers:[Api,PreviewMcpController],providers:[Database]})
 class AppModule {}
 @Catch()
 class SafeErrors implements ExceptionFilter {

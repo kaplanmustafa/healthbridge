@@ -101,7 +101,7 @@ final class ExportViewModel: ObservableObject {
 
     func saveConnection() {
         do {
-            let verified = try EndpointValidator.url(from: endpoint)
+            let verified = try EndpointValidator.healthUploadURL(from: endpoint)
             try TokenVault.save(token, endpoint: verified.absoluteString)
             UserDefaults.standard.set(verified.absoluteString, forKey: "healthbridge.endpoint")
             alert = "Bağlantı ayarları kaydedildi. Henüz hiçbir sağlık kaydı gönderilmedi."
@@ -135,7 +135,7 @@ final class ExportViewModel: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            let url = try EndpointValidator.url(from: originalEndpoint)
+            let url = try EndpointValidator.healthUploadURL(from: originalEndpoint)
             let grant = AutomaticSyncProfile(id: UUID(), endpoint: url.absoluteString,
                                              token: originalToken.trimmingCharacters(in: .whitespacesAndNewlines),
                                              metricIDs: metrics.map(\.rawValue).sorted())
