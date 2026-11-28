@@ -5,6 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response, NextFunction } from 'express';
 import { Database } from './db';
 import { Api } from './api';
+import { previewMode } from './preview';
 
 @Module({controllers:[Api],providers:[Database]})
 class AppModule {}
@@ -19,16 +20,24 @@ class SafeErrors implements ExceptionFilter {
   }
 }
 export async function createApp() {
+  const preview=previewMode();
   const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:false,abortOnError:false});
   app.disable('x-powered-by');
-  app.use((_req:Request,res:Response,next:NextFunction)=>{
+  let windowStart=Date.now(), requests=0;
+  app.use((req:Request,res:Response,next:NextFunction)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
+    // Single-instance preview traffic cap; production needs a distributed edge limiter.
+    if(preview && !(req.method==='GET' && ['/healthz','/livez'].includes(req.path))){
+      const now=Date.now();
+      if(now-windowStart>=60000){windowStart=now;requests=0;}
+      if(++requests>120){res.setHeader('Retry-After','60');res.status(429).json({statusCode:429,message:'Too many requests'});return;}
+    }
     next();
   });
-  app.useBodyParser('json',{limit:'25mb',inflate:false});
+  app.useBodyParser('json',{limit:preview?'32kb':'25mb',inflate:false});
   app.useGlobalFilters(new SafeErrors());
-  await app.init();
+  try { await app.init(); } catch(e) { await app.close().catch(async()=>{await app.get(Database).pool.end().catch(()=>undefined);}); throw e; }
   const server=app.getHttpServer();
   server.requestTimeout=60000;
   server.headersTimeout=15000;

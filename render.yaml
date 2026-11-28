@@ -1,0 +1,29 @@
+# PUBLIC SYNTHETIC-ONLY PREVIEW. Never use this free database for personal health records.
+services:
+  - type: web
+    name: healthbridge-preview
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: healthbridge-preview-db
+          property: connectionString
+      - key: HEALTHBRIDGE_ENCRYPTION_KEY
+        generateValue: true
+      - key: HEALTHBRIDGE_PREVIEW_ONLY
+        value: "true"
+      - key: HEALTHBRIDGE_PREVIEW_OWNER_HASH
+        sync: false
+databases:
+  - name: healthbridge-preview-db
+    databaseName: healthbridge_preview
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: []

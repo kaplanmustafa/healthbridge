@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { Database, allow } from './db';
 import { date, metrics, parseExport, uuidValid } from './schema';
 import { seal, unseal } from './security';
+import { previewMode, requireSyntheticFixture } from './preview';
 
 function metric(value: unknown): string {
   if (typeof value !== 'string' || !metrics.includes(value)) throw new BadRequestException('Unknown metric');
@@ -28,11 +29,14 @@ function object(body: unknown): Record<string, unknown> {
 @Controller()
 export class Api {
   constructor(private readonly db: Database) {}
+  @Get('livez')
+  live() { return {status:'ok',mode:previewMode()?'synthetic-preview':'self-hosted'}; }
   @Get('healthz')
-  async health() { await this.db.pool.query('SELECT 1'); return {status:'ok'}; }
+  async health() { await this.db.pool.query('SELECT 1'); return {status:'ok',mode:previewMode()?'synthetic-preview':'self-hosted'}; }
   @Post(['v1/health/sync','api/health'])
   upload(@Headers('authorization') auth: unknown, @Body() body: unknown) {
     return this.db.authorized(auth, 'upload', async (c,g) => {
+      requireSyntheticFixture(body);
       const batch = parseExport(body);
       allow(g,batch.selectedMetrics);
       for (let i=0;i<batch.records.length;i+=250) {

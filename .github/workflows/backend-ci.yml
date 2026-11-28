@@ -3,12 +3,18 @@ on:
   push:
     paths:
       - 'backend/**'
+      - 'render.yaml'
+      - 'render-neon.yaml'
+      - '.dockerignore'
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     paths:
       - 'backend/**'
+      - 'render.yaml'
+      - 'render-neon.yaml'
+      - '.dockerignore'
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'
       - '.github/workflows/backend-ci.yml'

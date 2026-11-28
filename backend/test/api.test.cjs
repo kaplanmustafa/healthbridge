@@ -124,3 +124,94 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     });
   }finally{await app.close();}
 });
+
+test('public preview bootstrap, exact synthetic-fixture enforcement and restart safety',async()=>{
+  const {Client}=require('pg');
+  const {randomUUID}=require('node:crypto');
+  const testUrl=new URL(process.env.TEST_DATABASE_URL);
+  assert.equal(testUrl.pathname,'/healthbridge_test');
+  const database='hb_preview_test_'+randomUUID().replaceAll('-','');
+  const admin=new Client({connectionString:testUrl.toString()});
+  await admin.connect();
+  const keys=['DATABASE_URL','HEALTHBRIDGE_PREVIEW_ONLY','HEALTHBRIDGE_PREVIEW_OWNER_HASH','HEALTHBRIDGE_ENCRYPTION_KEY','RENDER'];
+  const env=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  let app;
+  let created=false;
+  try {
+    await admin.query('CREATE DATABASE "'+database+'"');
+    created=true;
+    testUrl.pathname='/'+database;
+    process.env.DATABASE_URL=testUrl.toString();
+    process.env.HEALTHBRIDGE_ENCRYPTION_KEY=randomBytes(32).toString('base64');
+    process.env.HEALTHBRIDGE_PREVIEW_ONLY='true';
+    process.env.RENDER='true';
+    const manage=newToken();
+    process.env.HEALTHBRIDGE_PREVIEW_OWNER_HASH=tokenHash(manage).toString('hex');
+    const {createApp}=require('../dist/main');
+    const {Database}=require('../dist/db');
+    async function start(){
+      app=await createApp();
+      await app.listen(0,'127.0.0.1');
+      return app.getUrl();
+    }
+    let base=await start();
+    async function req(method,path,token,body,status){
+      const headers={};
+      if(token) headers.Authorization='Bearer '+token;
+      if(body!==undefined) headers['Content-Type']='application/json';
+      const r=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+      assert.equal(r.status,status);
+      return r.json();
+    }
+    assert.deepEqual(await req('GET','/healthz',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
+    assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
+    await req('GET','/v1/tokens',null,undefined,401);
+    const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
+    const nonFixture=clone();nonFixture.records[0].value=351;
+    await req('POST','/v1/health/sync',token.token,nonFixture,403);
+    await req('POST','/api/health',token.token,nonFixture,403);
+    assert.equal((await app.get(Database).pool.query('SELECT count(*)::int AS n FROM hb_records')).rows[0].n,0);
+    assert.equal((await req('POST','/v1/health/sync',token.token,clone(),201)).accepted,3);
+    await app.close();app=undefined;
+    // A changed bootstrap hash cannot create or replace an owner after first boot.
+    const another=newToken();
+    process.env.HEALTHBRIDGE_PREVIEW_OWNER_HASH=tokenHash(another).toString('hex');
+    base=await start();
+    await req('GET','/v1/tokens',another,undefined,401);
+    const list=await req('GET','/v1/tokens',manage,undefined,200);
+    assert.equal(list.tokens.length,2);
+    assert.equal((await app.get(Database).pool.query('SELECT count(*)::int AS n FROM hb_users')).rows[0].n,1);
+    delete process.env.HEALTHBRIDGE_PREVIEW_OWNER_HASH;
+    await app.close();app=undefined;
+    base=await start();
+    await req('GET','/v1/tokens',manage,undefined,200);
+    await app.close();app=undefined;
+    // Fail closed on Render if preview mode is unset; reject a preview DB in self-hosted mode.
+    delete process.env.HEALTHBRIDGE_PREVIEW_ONLY;
+    await assert.rejects(createApp,/requires synthetic preview/);
+    delete process.env.RENDER;
+    await assert.rejects(createApp,/preview database cannot be used/);
+  } finally {
+    if(app) await app.close();
+    for(const k of keys){if(env[k]===undefined)delete process.env[k];else process.env[k]=env[k];}
+    if(created) await admin.query('DROP DATABASE "'+database+'" WITH (FORCE)');
+    await admin.end();
+  }
+});
+
+test('external database requires verified TLS without URL overrides',()=>{
+  const {databaseUrl}=require('../dist/db');
+  const original=process.env.DATABASE_URL, flag=process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS;
+  try {
+    process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS='true';
+    for(const q of ['','?sslmode=require','?sslmode=disable','?sslmode=verify-full&sslmode=disable','?sslmode=verify-full&uselibpqcompat=true']){
+      process.env.DATABASE_URL='postgresql://example:synthetic@db.example.test/db'+q;
+      assert.throws(databaseUrl,/requires sslmode=verify-full/);
+    }
+    process.env.DATABASE_URL='postgresql://example:synthetic@db.example.test/db?sslmode=verify-full';
+    assert.equal(databaseUrl(),process.env.DATABASE_URL);
+  } finally {
+    if(original===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=original;
+    if(flag===undefined)delete process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS;else process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS=flag;
+  }
+});

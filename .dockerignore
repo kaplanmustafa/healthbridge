@@ -7,3 +7,5 @@
 !backend/src/**
 !docs
 !docs/healthbridge-v2.schema.json
+
+!docs/example-export-v2.json
