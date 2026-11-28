@@ -346,6 +346,8 @@ private struct IntegrationScreen: View {
                 }
                 .cardStyle()
 
+                CloudPreviewPanel()
+
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Bağlantı bilgileri", icon: "link")
                     Text("HTTPS uç noktası").font(.caption.weight(.semibold))
@@ -360,8 +362,13 @@ private struct IntegrationScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
+                    if let url = try? EndpointValidator.url(from: model.endpoint), EndpointValidator.isPreviewHost(url) {
+                        Label("Bu test adresine gerçek kayıt gönderilemez.", systemImage: "exclamationmark.shield")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                     Button("Bağlantıyı kaydet") { model.saveConnection() }
                         .buttonStyle(.bordered)
+                        .disabled((try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                     Button("Bağlantıyı kaldır", role: .destructive) { confirmReset = true }
                         .font(.caption)
                     Text("Anahtar bu iPhone'un Keychain alanında saklanır. Kaydetme işlemi veri göndermez.")
@@ -390,7 +397,7 @@ private struct IntegrationScreen: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(!model.ready || !model.consent || (try? EndpointValidator.url(from: model.endpoint)) == nil)
+                        .disabled(!model.ready || !model.consent || (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                         if model.busy { ProgressView() }
                     } else {
                         Text("Henüz aktarılmaya hazır kayıt yok. Önce Aktarım ekranından verileri hazırla.")

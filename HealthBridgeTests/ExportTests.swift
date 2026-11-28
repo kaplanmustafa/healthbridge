@@ -56,6 +56,52 @@ final class ExportTests: XCTestCase {
         catch { XCTFail("Unexpected error: \(error)") }
     }
 
+    func testPreviewHostRejectsRealHealthUploads() async throws {
+        for suffix in ["", "/v1/health/sync", ":443/api/health", "./api/health"] {
+            let url = CloudPreviewClient.origin + suffix
+            XCTAssertThrowsError(try EndpointValidator.healthUploadURL(from: url))
+            XCTAssertThrowsError(try AutomaticSyncProfile(id: UUID(), endpoint: url, token: "test-only", metricIDs: ["steps"]).validate())
+        }
+        XCTAssertThrowsError(try EndpointValidator.healthUploadURL(from: "https://HEALTHBRIDGE-NEON-PREVIEW.ONRENDER.COM/api/health"))
+        XCTAssertNoThrow(try EndpointValidator.healthUploadURL(from: "https://example.org/api/health"))
+        do {
+            _ = try await APIClient().send(fixture(), endpoint: CloudPreviewClient.origin + "/v1/health/sync", token: "test-only", consent: true)
+            XCTFail("Real export must never reach preview networking")
+        } catch HealthBridgeError.syntheticPreviewOnly {
+            // The request is rejected before a URLSession or payload is created.
+        }
+    }
+
+    func testCloudPreviewRequestsAreIsolated() throws {
+        let token = "hb_" + String(repeating: "a", count: 43)
+        let health = CloudPreviewClient.healthRequest()
+        XCTAssertEqual(health.url?.absoluteString, CloudPreviewClient.origin + "/healthz")
+        XCTAssertEqual(health.httpMethod, "GET")
+        XCTAssertNil(health.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertNil(health.httpBody)
+        XCTAssertThrowsError(try CloudPreviewClient.syntheticRequest(token: token, consent: false))
+        XCTAssertThrowsError(try CloudPreviewClient.syntheticRequest(token: "invalid", consent: true))
+        let request = try CloudPreviewClient.syntheticRequest(token: token, consent: true)
+        XCTAssertEqual(request.url?.absoluteString, CloudPreviewClient.origin + "/v1/health/sync")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer " + token)
+        let resource = try XCTUnwrap(Bundle.main.url(forResource: "example-export-v2", withExtension: "json"))
+        XCTAssertEqual(request.httpBody, try Data(contentsOf: resource))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+        let records = try XCTUnwrap(body["records"] as? [[String: Any]])
+        XCTAssertEqual(records.count, 3)
+        XCTAssertTrue(records.allSatisfy { $0["sourceBundleIdentifier"] as? String == "example.synthetic" })
+    }
+
+    func testCloudPreviewRequiresExpectedModeAndReceipt() throws {
+        XCTAssertNoThrow(try CloudPreviewClient.verifyHealth(Data(#"{"status":"ok","mode":"synthetic-preview"}"#.utf8)))
+        XCTAssertThrowsError(try CloudPreviewClient.verifyHealth(Data(#"{"status":"ok","mode":"self-hosted"}"#.utf8)))
+        XCTAssertThrowsError(try CloudPreviewClient.verifyHealth(Data(#"{"status":"down","mode":"synthetic-preview"}"#.utf8)))
+        XCTAssertEqual(try CloudPreviewClient.verifyReceipt(Data(#"{"schemaVersion":2,"accepted":3,"readIssueCount":0}"#.utf8)), 3)
+        XCTAssertThrowsError(try CloudPreviewClient.verifyReceipt(Data(#"{"schemaVersion":2,"accepted":1,"readIssueCount":0}"#.utf8)))
+        XCTAssertThrowsError(try CloudPreviewClient.verifyReceipt(Data(#"{"schemaVersion":2,"accepted":3,"readIssueCount":1}"#.utf8)))
+    }
+
     func testPercentConversion() throws {
         let measurement = try XCTUnwrap(HealthMetric.bodyFat.measurement)
         let quantity = HKQuantity(unit: .percent(), doubleValue: 0.246)

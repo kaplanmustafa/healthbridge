@@ -14,7 +14,7 @@ struct AutomaticSyncProfile: Codable, Equatable {
     var metrics: Set<HealthMetric> { Set(metricIDs.compactMap(HealthMetric.init(rawValue:))) }
 
     func validate() throws {
-        _ = try EndpointValidator.url(from: endpoint)
+        _ = try EndpointValidator.healthUploadURL(from: endpoint)
         guard !token.isEmpty, token.utf8.allSatisfy({ $0 >= 33 && $0 <= 126 }) else {
             throw HealthBridgeError.invalidToken
         }

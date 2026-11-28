@@ -12,6 +12,7 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 - UTF-8 CSV ve sürümlenmiş JSON aktarımı; iOS paylaşım sayfası.
 - HTTPS POST, isteğe bağlı Bearer anahtarı, açık kullanıcı onayı. Anahtar değişen hedefe otomatik taşınmaz. Yönlendirmeler ve HTTP reddedilir.
 - **1.2:** İsteğe bağlı otomatik API aktarımı (zorunlu Bearer anahtarı, sabit hedef ve tür kapsamı, son 48 saatin yeniden gönderimi, son deneme/başarı durumu, arka plan ve uygulama açılışında en iyi gayretle).
+- **1.3:** Ayrı bulut önizleme testi, sadece sabit sentetik örnek gönderimi ve bilinen önizleme hostuna gerçek kayıt aktarım engeli. [ChatGPT MCP önizlemesi](docs/CHATGPT-PLUGIN.md).
 - **1.2:** Cihaz üzerinde bugün/7/30 günlük sağlık özeti (10 seçilebilir metrik; HealthKit istatistikleri, uyku aralıklarının birleşimi, eksik kayıtların sıfır sayılmaması).
 - Yerel RAM işleme, geçici dosya koruması, kaynak adlarındaki CSV formül enjeksiyonu önlemi, takip/analitik/reklam olmaması.
 - Türkçe arayüz, açık/koyu modla uyumlu SwiftUI görünümü, özel uygulama simgesi.

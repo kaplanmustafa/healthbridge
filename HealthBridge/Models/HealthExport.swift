@@ -79,6 +79,7 @@ enum HealthBridgeError: LocalizedError {
     case incompatibleUnit(String)
     case unsupportedMetric(String)
     case invalidEndpoint
+    case syntheticPreviewOnly
     case invalidToken
     case missingConsent
     case invalidResponse
@@ -96,6 +97,7 @@ enum HealthBridgeError: LocalizedError {
         case .incompatibleUnit(let name): return "\(name) ölçümünün birimi dönüştürülemedi."
         case .unsupportedMetric(let name): return "\(name) bu cihazda okunamıyor."
         case .invalidEndpoint: return "Geçerli bir HTTPS API adresi gir. Adreste kullanıcı adı, parola, sorgu veya parça (#) bulunmamalı."
+        case .syntheticPreviewOnly: return "Bu bulut adresi yalnızca sentetik test verileri içindir. Gerçek sağlık verileri gönderilemez; Bulut önizleme bölümünü kullan."
         case .invalidToken: return "Erişim anahtarı geçersiz karakterler içeriyor."
         case .missingConsent: return "Gönderimden önce hedef hizmeti ve paylaşım iznini onayla."
         case .invalidResponse: return "Sunucudan geçerli bir HTTP yanıtı alınamadı."

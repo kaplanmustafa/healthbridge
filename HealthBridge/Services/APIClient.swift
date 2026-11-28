@@ -2,6 +2,19 @@ import Foundation
 import Security
 
 enum EndpointValidator {
+    // This service is a synthetic-only public preview, never a real-health-data destination.
+    static let previewHost = "healthbridge-neon-preview.onrender.com"
+
+    static func isPreviewHost(_ url: URL) -> Bool {
+        url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")) == previewHost
+    }
+
+    static func healthUploadURL(from input: String) throws -> URL {
+        let endpoint = try url(from: input)
+        guard !isPreviewHost(endpoint) else { throw HealthBridgeError.syntheticPreviewOnly }
+        return endpoint
+    }
+
     static func url(from input: String) throws -> URL {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let parts = URLComponents(string: trimmed),
@@ -78,7 +91,7 @@ struct APIClient {
         try Task.checkCancellation()
         guard consent else { throw HealthBridgeError.missingConsent }
         guard !export.records.isEmpty else { throw HealthBridgeError.noRecords }
-        let url = try EndpointValidator.url(from: endpoint)
+        let url = try EndpointValidator.healthUploadURL(from: endpoint)
         let payload = try ExportService.json(export)
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -91,14 +104,7 @@ struct APIClient {
             request.setValue("Bearer \(normalizedToken)", forHTTPHeaderField: "Authorization")
         }
 
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 180
-        let session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+        let session = privateAPISession()
         defer { session.finishTasksAndInvalidate() }
 
         try Task.checkCancellation()
@@ -106,5 +112,104 @@ struct APIClient {
         guard let http = response as? HTTPURLResponse else { throw HealthBridgeError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw HealthBridgeError.httpError(http.statusCode) }
         return http.statusCode
+    }
+}
+
+// Both clients use ephemeral sessions without cookies, caching or redirect forwarding.
+private func privateAPISession() -> URLSession {
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieStorage = nil
+    config.httpShouldSetCookies = false
+    config.urlCache = nil
+    config.requestCachePolicy = .reloadIgnoringLocalCacheData
+    config.timeoutIntervalForRequest = 60
+    config.timeoutIntervalForResource = 180
+    return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+}
+
+/// Isolated from HealthKit, export selections, saved credentials and automatic synchronization.
+/// Only the fixed repository fixture can ever be posted by this client.
+struct CloudPreviewClient {
+    static let origin = "https://" + EndpointValidator.previewHost
+    private static let healthURL = URL(string: origin + "/healthz")!
+    private static let uploadURL = URL(string: origin + "/v1/health/sync")!
+
+    private struct Health: Decodable {
+        let status: String
+        let mode: String
+    }
+
+    private struct Receipt: Decodable {
+        let schemaVersion: Int
+        let accepted: Int
+        let readIssueCount: Int
+    }
+
+    static func verifyHealth(_ data: Data) throws {
+        let health = try JSONDecoder().decode(Health.self, from: data)
+        guard health.status == "ok", health.mode == "synthetic-preview" else {
+            throw HealthBridgeError.invalidResponse
+        }
+    }
+
+    static func verifyReceipt(_ data: Data) throws -> Int {
+        let receipt = try JSONDecoder().decode(Receipt.self, from: data)
+        guard receipt.schemaVersion == 2, receipt.accepted == 3, receipt.readIssueCount == 0 else {
+            throw HealthBridgeError.invalidResponse
+        }
+        return receipt.accepted
+    }
+
+    static func healthRequest() -> URLRequest {
+        var request = URLRequest(url: healthURL)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    static func syntheticRequest(token: String, consent: Bool, bundle: Bundle = .main) throws -> URLRequest {
+        guard consent else { throw HealthBridgeError.missingConsent }
+        let normalized = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard normalized.range(of: #"^hb_[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil else {
+            throw HealthBridgeError.invalidToken
+        }
+        guard let fixture = bundle.url(forResource: "example-export-v2", withExtension: "json") else {
+            throw HealthBridgeError.invalidResponse
+        }
+        var request = URLRequest(url: uploadURL)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("2", forHTTPHeaderField: "X-HealthBridge-Schema")
+        request.setValue("Bearer \(normalized)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try Data(contentsOf: fixture)
+        return request
+    }
+
+    func check() async throws {
+        try Task.checkCancellation()
+        let session = privateAPISession()
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: Self.healthRequest())
+        try validateHTTP(response, expected: 200)
+        try Self.verifyHealth(data)
+    }
+
+    func sendSynthetic(token: String, consent: Bool) async throws -> Int {
+        try Task.checkCancellation()
+        let request = try Self.syntheticRequest(token: token, consent: consent)
+        // Verify preview mode immediately before sending the public synthetic fixture.
+        try await check()
+        try Task.checkCancellation()
+        let session = privateAPISession()
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        try validateHTTP(response, expected: 201)
+        return try Self.verifyReceipt(data)
+    }
+
+    private func validateHTTP(_ response: URLResponse, expected: Int) throws {
+        guard let http = response as? HTTPURLResponse else { throw HealthBridgeError.invalidResponse }
+        guard http.statusCode == expected else { throw HealthBridgeError.httpError(http.statusCode) }
     }
 }
