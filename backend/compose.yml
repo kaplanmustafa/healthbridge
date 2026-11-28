@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: healthbridge
+      POSTGRES_USER: healthbridge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - healthbridge-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthbridge -d healthbridge"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://healthbridge:${POSTGRES_PASSWORD}@db:5432/healthbridge
+      HEALTHBRIDGE_ENCRYPTION_KEY: ${HEALTHBRIDGE_ENCRYPTION_KEY:?Set HEALTHBRIDGE_ENCRYPTION_KEY}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  healthbridge-db:
