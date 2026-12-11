@@ -1,0 +1,38 @@
+name: OAuth public discovery diagnostics
+on:
+  push:
+    branches: [diagnostics/oauth-discovery-20261211]
+    paths: ['.github/workflows/oauth-discovery-diagnostics.yml']
+permissions: {}
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public OAuth and MCP metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          issuer = 'https://ep-super-math-bgo408yd.neonauth.c-9.eu-central-1.aws.neon.tech/healthbridge_preview/auth'
+          origin = 'https://healthbridge-neon-preview.onrender.com'
+          resource = origin + '/mcp/auth-preview'
+          def get(url):
+              with urllib.request.urlopen(url, timeout=60) as r:
+                  return json.load(r)
+          meta = get(issuer + '/.well-known/oauth-authorization-server')
+          for key in ['issuer','authorization_endpoint','token_endpoint','code_challenge_methods_supported','client_id_metadata_document_supported','grant_types_supported','scopes_supported','token_endpoint_auth_methods_supported']:
+              print(key + ': ' + json.dumps(meta.get(key)))
+          assert meta['issuer'] == issuer
+          assert 'S256' in meta['code_challenge_methods_supported']
+          assert meta['client_id_metadata_document_supported'] is True
+          assert 'authorization_code' in meta['grant_types_supported']
+          protected = get(origin + '/.well-known/oauth-protected-resource/mcp/auth-preview')
+          print('resource: ' + json.dumps(protected.get('resource')))
+          print('authorization_servers: ' + json.dumps(protected.get('authorization_servers')))
+          assert protected['resource'] == resource
+          assert issuer in protected['authorization_servers']
+          health = get(origin + '/healthz')
+          print('health status: ' + json.dumps(health.get('status')))
+          print('health mode: ' + json.dumps(health.get('mode')))
+          PY
