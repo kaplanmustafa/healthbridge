@@ -35,4 +35,39 @@ jobs:
           health = get(origin + '/healthz')
           print('health status: ' + json.dumps(health.get('status')))
           print('health mode: ' + json.dumps(health.get('mode')))
+          assert health.get('status') == 'ok' and health.get('mode') == 'synthetic-preview'
+          from urllib.error import HTTPError
+          def post(url, method, params, ident=1, extra=None):
+              payload={'jsonrpc':'2.0','id':ident,'method':method,'params':params}
+              headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'}
+              headers.update(extra or {})
+              req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers=headers)
+              with urllib.request.urlopen(req,timeout=60) as response:
+                  return json.load(response)
+          for endpoint, expected in [(origin+'/mcp','healthbridge_preview_status'),(resource,'healthbridge_auth_preview_status')]:
+              initialized=post(endpoint,'initialize',{'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'HealthBridge diagnostics','version':'1.0'}})
+              print('initialize:', endpoint, 'protocol:', initialized['result']['protocolVersion'])
+              tools=post(endpoint,'tools/list',{})['result']['tools']
+              print('tools:', [t['name'] for t in tools])
+              assert expected in [t['name'] for t in tools]
+              for t in tools:
+                  assert t['annotations']['readOnlyHint'] is True
+                  if endpoint == resource:
+                      schemes=t.get('securitySchemes') or t.get('_meta',{}).get('securitySchemes',[])
+                      print('auth scheme:', t['name'], schemes)
+                      assert any(s['type']=='oauth2' and 'openid' in s.get('scopes',[]) for s in schemes)
+                      result=post(endpoint,'tools/call',{'name':t['name'],'arguments':{'metric':'steps'} if t['name'].endswith('records') else {}})['result']
+                      assert result['isError'] is True and not result.get('structuredContent')
+                      assert 'resource_metadata=' in result['_meta']['mcp/www_authenticate'][0]
+                      print('anonymous data denied with OAuth challenge:', t['name'])
+              if endpoint != resource:
+                  result=post(endpoint,'tools/call',{'name':expected,'arguments':{}})['result']
+                  assert result['structuredContent']['synthetic'] is True
+                  print('anonymous fixture tool: ok')
+          try:
+              post(resource,'tools/list',{},extra={'Authorization':'Bearer intentionally-invalid-diagnostic-token'})
+              raise AssertionError('invalid token accepted')
+          except HTTPError as exc:
+              assert exc.code == 401
+              print('invalid bearer rejected: 401')
           PY
