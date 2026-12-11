@@ -48,11 +48,27 @@ export function installAuthPreview(app: NestExpressApplication, cfg = authPrevie
   const auth = createMcpAuth({baseUrl:cfg.issuer, resource:cfg.resource, scopesSupported:['openid']});
   const guard = expressMcp(auth,{path:PATH,requiredScopes:['openid']});
   const challenge=`Bearer resource_metadata="${auth.resourceMetadataUrl}", error="invalid_token", error_description="Sign in to the synthetic preview"`;
+  // Synthetic-only diagnostics: fixed labels and booleans, never tokens, claims, headers, query strings, IPs or payloads.
+  app.use((req: Request,res: Response,next: NextFunction) => {
+    if(req.path !== PATH){next();return;}
+    const started=Date.now();
+    const method=['GET','POST','DELETE','OPTIONS','HEAD'].includes(req.method)?req.method:'other';
+    const rpcCandidate=req.body?.method;
+    const rpc=typeof rpcCandidate==='string' && ['initialize','notifications/initialized','tools/list','tools/call','ping','resources/list','prompts/list'].includes(rpcCandidate)?rpcCandidate:'other';
+    res.locals.hbAuthStage='before_guard';
+    const hasAuthorization=req.get('authorization')!==undefined;
+    res.once('finish',()=>{
+      const allowedStages=['before_guard','guard_passed','verified','post_guard_rejected','anonymous','origin_rejected'];
+      const stage=allowedStages.includes(res.locals.hbAuthStage)?res.locals.hbAuthStage:'other';
+      console.info(JSON.stringify({event:'hb_oauth_preview_request',method,rpc,hasAuthorization,stage,status:res.statusCode,durationMs:Date.now()-started}));
+    });
+    next();
+  });
   // Anonymous POSTs may discover tool descriptors or get an OAuth challenge; no tool data is returned.
   app.use((req: Request,res: Response,next: NextFunction) => {
-    if (req.path === PATH && !allowedMcpOrigin(req.get('origin'))) {res.status(403).json({message:'Forbidden origin'});return;}
+    if (req.path === PATH && !allowedMcpOrigin(req.get('origin'))) {res.locals.hbAuthStage='origin_rejected';res.status(403).json({message:'Forbidden origin'});return;}
     if(req.path===PATH && req.method==='POST' && req.get('authorization')===undefined){next();return;}
-    guard(req,res,next);
+    guard(req,res,(err?:unknown)=>{if(!err && req.path===PATH)res.locals.hbAuthStage='guard_passed';next(err);});
   });
   app.use(async (req: Request,res: Response,next: NextFunction) => {
     if (![PATH,SIGN_IN,CONSENT,UI_SCRIPT].includes(req.path)) {next();return;}
@@ -63,6 +79,7 @@ export function installAuthPreview(app: NestExpressApplication, cfg = authPrevie
     }
     const verified=(req as Request & {authResult?:{sub?:string;scopes?:string[];expiresAt?:number;audience?:string[]}}).authResult;
     const valid=!!verified?.sub && !!verified.scopes?.includes('openid') && Number.isFinite(verified.expiresAt) && verified.expiresAt! > Date.now()/1000 && verified.audience?.length === 1 && verified.audience[0] === cfg.resource;
+    res.locals.hbAuthStage=valid?'verified':req.get('authorization')!==undefined?'post_guard_rejected':'anonymous';
     if(req.get('authorization')!==undefined && !valid){res.setHeader('WWW-Authenticate',challenge);res.status(401).json({message:'Authentication required'});return;}
     if(req.method!=='POST'){res.status(405).setHeader('Allow','POST').json({message:'Method not allowed'});return;}
     if(!req.is('application/json') || req.body===undefined){res.status(415).json({message:'Expected JSON'});return;}
