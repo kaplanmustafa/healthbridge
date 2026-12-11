@@ -43,6 +43,9 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
   const server=createServer(app);
   await listen(idp);await listen(server);
   issuer=origin(idp)+'/auth';resource=origin(server)+'/mcp/auth-preview';
+  const diagnostics=[];
+  const originalInfo=console.info;
+  console.info=(message,...args)=>{if(typeof message==='string' && message.includes('hb_oauth_preview_request'))diagnostics.push(JSON.parse(message));else originalInfo(message,...args);};
   try{
     installAuthPreview(app,{issuer,resource});
     const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -74,5 +77,12 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
     const login=await fetch(origin(server)+'/auth-preview/sign-in');assert.equal(login.status,200);assert.match(login.headers.get('content-security-policy'),/frame-ancestors 'none'/);const html=await login.text();assert.match(html,/sentetik test kayıtları/);assert.match(html,/Test hesabı oluştur/);assert.match(html,/E-posta doğrulama kodu/);
     const script=await fetch(origin(server)+'/auth-preview/client.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type'),/javascript/);
     const consent=await fetch(origin(server)+'/auth-preview/consent');assert.equal(consent.status,200);assert.match(await consent.text(),/İzin ver/);
-  }finally{await close(server);await close(idp);}
+    assert.ok(diagnostics.some(d=>d.stage==='verified' && d.hasAuthorization && d.rpc==='tools/list' && d.status===200));
+    assert.ok(diagnostics.some(d=>d.stage==='before_guard' && d.hasAuthorization && d.status===401));
+    assert.ok(diagnostics.some(d=>d.stage==='origin_rejected' && d.status===403));
+    assert.ok(diagnostics.some(d=>d.stage==='anonymous' && !d.hasAuthorization && d.rpc==='tools/list'));
+    for(const d of diagnostics) assert.deepEqual(Object.keys(d).sort(),['durationMs','event','hasAuthorization','method','rpc','stage','status'].sort());
+    assert.ok(!JSON.stringify(diagnostics).includes('synthetic-account'));
+    assert.ok(!JSON.stringify(diagnostics).includes('test-key'));
+  }finally{console.info=originalInfo;await close(server);await close(idp);}
 });
