@@ -65,11 +65,18 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
     }finally{await publicClient.close();}
     const metadata=await fetch(origin(server)+'/.well-known/oauth-protected-resource/mcp/auth-preview');assert.equal(metadata.status,200);const meta=await metadata.json();assert.equal(meta.resource,resource);assert.deepEqual(meta.authorization_servers,[issuer]);
     for(const token of [make({},wrongKey),make({exp:Math.floor(Date.now()/1000)-10}),make({exp:undefined}),make({iss:issuer+'/other'}),make({aud:'https://wrong.example/mcp'}),make({aud:[resource,'https://wrong.example/mcp']}),make({sub:undefined})]){const r=await call(token);assert.equal(r.status,401,await r.text());}
+    const userinfo=issuer+'/oauth2/userinfo';
+    for(const aud of [[resource,userinfo],[userinfo,resource]]){
+      const r=await call(make({aud,scope:'openid email offline_access'}));assert.equal(r.status,200,await r.text());
+    }
+    for(const aud of [userinfo,[userinfo,'https://wrong.example/mcp'],[resource,userinfo,'https://wrong.example/mcp'],[resource,resource],[resource,issuer+'/other']]){
+      const r=await call(make({aud}));assert.equal(r.status,401,await r.text());
+    }
     assert.equal((await call(make({scope:'profile'}))).status,403);
     assert.equal((await call(make(),{Origin:'https://evil.example'})).status,403);
     const client=new Client({name:'OAuth test',version:'1.0.0'});
     try{
-      await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+make()}}}));
+      await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+make({aud:[resource,userinfo],scope:'openid email offline_access'})}}}));
       const {tools}=await client.listTools();assert.equal(tools.length,3);assert.ok(tools.every(t=>t.annotations.readOnlyHint));
       const response=await client.callTool({name:'healthbridge_auth_get_sample_records',arguments:{metric:'steps'}});assert.equal(response.structuredContent.synthetic,true);assert.equal(response.structuredContent.records[0].value,350);assert.ok(!JSON.stringify(response).includes('synthetic-account'));
       assert.equal((await client.callTool({name:'healthbridge_auth_get_sample_records',arguments:{metric:'steps',owner:'other'}})).isError,true);
@@ -87,13 +94,15 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
   }finally{console.info=originalInfo;await close(server);await close(idp);}
 });
 
-test('verified claims must contain exact issuer, subject, singleton audience, scope and future expiry',()=>{
+test('verified claims must contain exact issuer, subject, allowlisted audiences, scope and future expiry',()=>{
   const cfg={issuer:'https://issuer.example/auth',resource:'https://mcp.example/mcp/auth-preview'};
   const baseline={sub:'test-user',scopes:['openid','email','offline_access'],claims:{sub:'test-user',iss:cfg.issuer,aud:cfg.resource,exp:Math.floor(Date.now()/1000)+60}};
   const valid=v=>Object.values(previewAuthChecks(v,cfg)).every(Boolean);
   assert.equal(valid(baseline),true);
   assert.equal(valid({...baseline,claims:{...baseline.claims,aud:[cfg.resource]}}),true);
+  const userinfo=cfg.issuer+'/oauth2/userinfo';
+  for(const aud of [[cfg.resource,userinfo],[userinfo,cfg.resource]])assert.equal(valid({...baseline,claims:{...baseline.claims,aud}}),true);
   for(const v of [undefined,{...baseline,claims:undefined},{...baseline,sub:'other'},{...baseline,scopes:['email']},...[
-    {aud:[cfg.resource,'https://other.example']},{aud:'https://other.example'},{exp:undefined},{exp:1},{iss:'https://other.example/auth'},{sub:undefined}
+    {aud:userinfo},{aud:[cfg.resource,cfg.resource]},{aud:[cfg.resource,userinfo,'https://other.example']},{aud:[cfg.resource,'https://other.example']},{aud:'https://other.example'},{exp:undefined},{exp:1},{iss:'https://other.example/auth'},{sub:undefined}
   ].map(claims=>({...baseline,claims:{...baseline.claims,...claims}}))])assert.equal(valid(v),false);
 });

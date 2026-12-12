@@ -53,12 +53,15 @@ interface VerifiedPreviewAuth {
 export function previewAuthChecks(verified:VerifiedPreviewAuth|undefined,cfg:AuthPreviewConfig){
   const claims=verified?.claims;
   const audience=typeof claims?.aud==='string'?[claims.aud]:claims?.aud;
+  // Better Auth adds the issuer's UserInfo endpoint when openid is requested.
+  // Accept only the MCP resource plus that exact optional endpoint, never other audiences.
+  const userinfo=cfg.issuer+'/oauth2/userinfo';
   return {
     subject:typeof claims?.sub==='string' && claims.sub.length>0 && verified?.sub===claims.sub,
     issuer:claims?.iss===cfg.issuer,
     scope:Array.isArray(verified?.scopes) && verified.scopes.includes('openid'),
     expiry:typeof claims?.exp==='number' && Number.isFinite(claims.exp) && claims.exp>Date.now()/1000,
-    audience:Array.isArray(audience) && audience.length===1 && audience[0]===cfg.resource,
+    audience:Array.isArray(audience) && audience.includes(cfg.resource) && (audience.length===1 || (audience.length===2 && audience.includes(userinfo))),
   };
 }
 
