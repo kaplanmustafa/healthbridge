@@ -7,8 +7,7 @@ import { allowedMcpOrigin, createPreviewMcpServer } from './mcp-preview';
 // Runtime imports avoid recursively expanding the SDK's conditional types in tsc.
 const { createMcpAuth } = require('@neon/oauth/mcp');
 const { expressMcp } = require('@neon/oauth/mcp/express');
-const { createVerifier } = require('@neon/oauth/verify');
-const { AuthServerUnavailableError } = require('@neon/oauth');
+const { createVerifier, AuthServerUnavailableError } = require('@neon/oauth/verify');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const PATH = '/mcp/auth-preview';
 const SIGN_IN = '/auth-preview/sign-in';
