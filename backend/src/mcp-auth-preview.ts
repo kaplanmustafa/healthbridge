@@ -7,6 +7,8 @@ import { allowedMcpOrigin, createPreviewMcpServer } from './mcp-preview';
 // Runtime imports avoid recursively expanding the SDK's conditional types in tsc.
 const { createMcpAuth } = require('@neon/oauth/mcp');
 const { expressMcp } = require('@neon/oauth/mcp/express');
+const { createVerifier } = require('@neon/oauth/verify');
+const { AuthServerUnavailableError } = require('@neon/oauth');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const PATH = '/mcp/auth-preview';
 const SIGN_IN = '/auth-preview/sign-in';
@@ -42,11 +44,31 @@ function page(res: Response, cfg: AuthPreviewConfig, consent: boolean) {
   res.type('html').send(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HealthBridge • OAuth testi</title><style>:root{color-scheme:light dark;font:16px system-ui;background:#f1f6f7;color:#16333a}body{max-width:440px;margin:8vh auto;padding:20px}main{background:white;border:1px solid #d0e1e4;border-radius:20px;padding:25px}h1{font-size:26px;margin-top:0}label{display:block;margin-top:14px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid #8aafb6;margin-top:7px}button{background:#155c69;color:white;font-weight:600;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#fff;color:#155c69}p{line-height:1.5}.note{background:#eaf5f3;padding:12px;border-radius:12px}dl{overflow-wrap:anywhere}dd{margin:0 0 12px;color:#31535a}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{background:#102327;color:#e0f3f4}main{background:#1a3035;color:#e0f3f4}.note{background:#28484e}dd{color:#d4eee9}}</style></head><body><main data-config="${config}" data-page="${consent?'consent':'sign-in'}"><p>HEALTHBRIDGE / ÖZEL ÖNİZLEME</p><h1>${consent?'Bağlantıyı onayla':'Güvenli oturum aç'}</h1><p class="note">Sadece sentetik test kayıtları. Gerçek Apple Sağlık verilerine erişilmez. İzin vermek zorunda değilsin.</p>${consent?'<dl id="request" hidden><dt>İstemci</dt><dd id="client"></dd><dt>Dönüş adresi</dt><dd id="redirect"></dd><dt>İstenen kapsam</dt><dd id="scope"></dd><dt>Kaynak</dt><dd id="resource"></dd></dl><button id="allow" disabled>İzin ver</button><button id="deny" class="secondary" disabled>Reddet</button>':'<form id="login"><label for="email">E-posta</label><input id="email" type="email" autocomplete="username" maxlength="254" required><label for="password">Parola</label><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required><button id="submit" type="submit" disabled>Oturum aç</button><button id="signup" type="button" class="secondary" disabled>Test hesabı oluştur</button><button id="have-code" type="button" class="secondary" disabled>Doğrulama kodum var</button></form><form id="verify" hidden><label for="otp">E-posta doğrulama kodu</label><input id="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button id="verify-submit" type="submit">Kodu doğrula</button><button id="resend" type="button" class="secondary">Yeni kod gönder</button><button id="back" type="button" class="secondary">Girişe dön</button></form><button id="signout" type="button" class="secondary" hidden>Oturumu kapat</button><p>Test hesabı, yalnızca sentetik HealthBridge bağlantısını doğrulamak içindir.</p>'}<p id="status" role="status" aria-live="polite">Bağlantı kontrol ediliyor…</p></main><script src="${UI_SCRIPT}" defer></script></body></html>`);
 }
 
+
+// Only pass AuthResult from the cryptographic verifier or its official middleware.
+interface VerifiedPreviewAuth {
+  sub?: unknown;
+  scopes?: unknown;
+  claims?: {sub?:unknown;iss?:unknown;aud?:unknown;exp?:unknown};
+}
+export function previewAuthChecks(verified:VerifiedPreviewAuth|undefined,cfg:AuthPreviewConfig){
+  const claims=verified?.claims;
+  const audience=typeof claims?.aud==='string'?[claims.aud]:claims?.aud;
+  return {
+    subject:typeof claims?.sub==='string' && claims.sub.length>0 && verified?.sub===claims.sub,
+    issuer:claims?.iss===cfg.issuer,
+    scope:Array.isArray(verified?.scopes) && verified.scopes.includes('openid'),
+    expiry:typeof claims?.exp==='number' && Number.isFinite(claims.exp) && claims.exp>Date.now()/1000,
+    audience:Array.isArray(audience) && audience.length===1 && audience[0]===cfg.resource,
+  };
+}
+
 /** Opt-in, synthetic-only OAuth harness. No HealthKit, database, token-management, or real-data access. */
 export function installAuthPreview(app: NestExpressApplication, cfg = authPreviewConfig()) {
   if (!cfg) return;
   const auth = createMcpAuth({baseUrl:cfg.issuer, resource:cfg.resource, scopesSupported:['openid']});
   const guard = expressMcp(auth,{path:PATH,requiredScopes:['openid']});
+  const verifier = createVerifier({baseUrl:cfg.issuer, resource:cfg.resource});
   const challenge=`Bearer resource_metadata="${auth.resourceMetadataUrl}", error="invalid_token", error_description="Sign in to the synthetic preview"`;
   // Synthetic-only diagnostics: fixed labels and booleans, never tokens, claims, headers, query strings, IPs or payloads.
   app.use((req: Request,res: Response,next: NextFunction) => {
@@ -60,7 +82,7 @@ export function installAuthPreview(app: NestExpressApplication, cfg = authPrevie
     res.once('finish',()=>{
       const allowedStages=['before_guard','guard_passed','verified','post_guard_rejected','anonymous','origin_rejected'];
       const stage=allowedStages.includes(res.locals.hbAuthStage)?res.locals.hbAuthStage:'other';
-      console.info(JSON.stringify({event:'hb_oauth_preview_request',method,rpc,hasAuthorization,stage,status:res.statusCode,durationMs:Date.now()-started}));
+      console.info(JSON.stringify({event:'hb_oauth_preview_request',method,rpc,hasAuthorization,stage,status:res.statusCode,durationMs:Date.now()-started,checks:res.locals.hbAuthChecks??null,jsonRequest:!!req.is('application/json'),hasBody:req.body!==undefined}));
     });
     next();
   });
@@ -77,8 +99,25 @@ export function installAuthPreview(app: NestExpressApplication, cfg = authPrevie
       if (req.path===UI_SCRIPT){res.type('application/javascript').send(readFileSync(resolve(__dirname,'auth-ui.js')));return;}
       page(res,cfg,req.path===CONSENT);return;
     }
-    const verified=(req as Request & {authResult?:{sub?:string;scopes?:string[];expiresAt?:number;audience?:string[]}}).authResult;
-    const valid=!!verified?.sub && !!verified.scopes?.includes('openid') && Number.isFinite(verified.expiresAt) && verified.expiresAt! > Date.now()/1000 && verified.audience?.length === 1 && verified.audience[0] === cfg.resource;
+    const authorization=req.get('authorization');
+    let verified=(req as Request & {authResult?:VerifiedPreviewAuth}).authResult;
+    // Some adapter paths may proceed without attaching AuthResult. Never trust an
+    // unverified JWT: recover only by independently verifying it against the same issuer/resource.
+    if(authorization!==undefined && !verified?.claims){
+      const bearer=/^Bearer ([^\s,]+)$/i.exec(authorization);
+      if(bearer){
+        try{
+          const outcome=await verifier.verifyAccessToken(bearer[1],cfg.resource);
+          if(outcome.ok)verified=outcome.auth;
+        }catch(error){
+          if(error instanceof AuthServerUnavailableError){res.status(503).setHeader('Retry-After','5').json({message:'Authentication temporarily unavailable'});return;}
+          res.status(500).json({message:'Authentication failed'});return;
+        }
+      }
+    }
+    const checks=previewAuthChecks(verified,cfg);
+    res.locals.hbAuthChecks=checks;
+    const valid=authorization!==undefined && Object.values(checks).every(Boolean);
     res.locals.hbAuthStage=valid?'verified':req.get('authorization')!==undefined?'post_guard_rejected':'anonymous';
     if(req.get('authorization')!==undefined && !valid){res.setHeader('WWW-Authenticate',challenge);res.status(401).json({message:'Authentication required'});return;}
     if(req.method!=='POST'){res.status(405).setHeader('Allow','POST').json({message:'Method not allowed'});return;}
