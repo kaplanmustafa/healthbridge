@@ -5,7 +5,7 @@ const {generateKeyPairSync,sign}=require('node:crypto');
 const express=require('express');
 const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
 const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
-const {authPreviewConfig,installAuthPreview}=require('../dist/mcp-auth-preview');
+const {authPreviewConfig,installAuthPreview,previewAuthChecks}=require('../dist/mcp-auth-preview');
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const close=server=>new Promise(resolve=>server.close(resolve));
 const origin=server=>'http://127.0.0.1:'+server.address().port;
@@ -81,8 +81,19 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
     assert.ok(diagnostics.some(d=>d.stage==='before_guard' && d.hasAuthorization && d.status===401));
     assert.ok(diagnostics.some(d=>d.stage==='origin_rejected' && d.status===403));
     assert.ok(diagnostics.some(d=>d.stage==='anonymous' && !d.hasAuthorization && d.rpc==='tools/list'));
-    for(const d of diagnostics) assert.deepEqual(Object.keys(d).sort(),['durationMs','event','hasAuthorization','method','rpc','stage','status'].sort());
+    for(const d of diagnostics) assert.deepEqual(Object.keys(d).sort(),['durationMs','event','hasAuthorization','method','rpc','stage','status','checks','jsonRequest','hasBody'].sort());
     assert.ok(!JSON.stringify(diagnostics).includes('synthetic-account'));
     assert.ok(!JSON.stringify(diagnostics).includes('test-key'));
   }finally{console.info=originalInfo;await close(server);await close(idp);}
+});
+
+test('verified claims must contain exact issuer, subject, singleton audience, scope and future expiry',()=>{
+  const cfg={issuer:'https://issuer.example/auth',resource:'https://mcp.example/mcp/auth-preview'};
+  const baseline={sub:'test-user',scopes:['openid','email','offline_access'],claims:{sub:'test-user',iss:cfg.issuer,aud:cfg.resource,exp:Math.floor(Date.now()/1000)+60}};
+  const valid=v=>Object.values(previewAuthChecks(v,cfg)).every(Boolean);
+  assert.equal(valid(baseline),true);
+  assert.equal(valid({...baseline,claims:{...baseline.claims,aud:[cfg.resource]}}),true);
+  for(const v of [undefined,{...baseline,claims:undefined},{...baseline,sub:'other'},{...baseline,scopes:['email']},...[
+    {aud:[cfg.resource,'https://other.example']},{aud:'https://other.example'},{exp:undefined},{exp:1},{iss:'https://other.example/auth'},{sub:undefined}
+  ].map(claims=>({...baseline,claims:{...baseline.claims,...claims}}))])assert.equal(valid(v),false);
 });
