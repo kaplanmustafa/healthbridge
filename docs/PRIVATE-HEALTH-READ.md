@@ -17,3 +17,11 @@ The existing Render and Neon preview, iOS preview path and HealthBridge OAuth pl
 5. Test physical iPhone permissions and sync, then a minimal actual-data transfer only after specific informed user opt-in and all gates are met. Do not place real records in GitHub, CI, plugin preview, or diagnostic logs.
 
 The first branch adds internal SQL grant and revocation semantics and tests only. There is no production account linking, read API, data migration, actual data collection or deployment.
+
+## Internal pairing protocol (second development stage)
+
+- A verified management session starts a pairing. The server returns an opaque 256-bit random code and a pairing UUID; only the hash is stored. Starting a new pairing invalidates any prior pending pairing for that owner.
+- A separately authenticated OAuth session (future private adapter, not the synthetic preview) claims the code. The server binds verified issuer, subject and client ID, then returns a second 256-bit random proof to the claimant. A claim creates no read grant.
+- The owner explicitly approves the chosen metrics, dates and expiry, presenting the matching proof using trusted UI. The same owner must have initiated the pairing. Proofs never travel through chat, query parameters or logs. The future UI must verify recipient identity and prevent phishing, CSRF and session confusion; the internal API is not yet a UI or publicly available endpoint.
+- The code and proof expire within ten minutes; the claim and final approval are each single-use. Owner-row locking makes concurrent claims and approvals atomic. Invalid, expired, replayed, foreign-owner and mismatched-scope requests fail closed. Revocation or erasure cancels outstanding pairings; erasure also revokes existing grants.
+- Production adapters must independently verify the exact OAuth issuer, resource, client and scope; impose rate limits, use short-lived secure sessions, enforce the client/recipient allowlist, and review proof exchange UX before enabling this functionality. No actual device pairing or health-data transfer is enabled in this branch.
