@@ -118,27 +118,27 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     const authorized=(id=identity,m=['steps'],a=from,b=to)=>consent.authorized(id,m,a,b,async(_c,owner)=>owner);
     await t.test('internal MCP consent binds exact identity, owner, metrics, time and expiry; revoke denies reads',async()=>{
       await assert.rejects(authorized());
-      await assert.rejects(consent.grant(A.token,identity,{...approval,confirm:'no'}));
-      await assert.rejects(consent.grant(A.token,identity,{...approval,metrics:['heartRate']}));
-      await assert.rejects(consent.grant(A.token,identity,{...approval,metrics:['steps','steps']}));
-      await assert.rejects(consent.grant(A.token,identity,{...approval,expiresAt:'2000-01-01T00:00:00Z'}));
-      await assert.rejects(consent.grant(A.token,identity,{...approval,expiresAt:new Date(Date.now()+31*86400000).toISOString()}));
-      await assert.rejects(consent.grant(uploadA.token,identity,approval));
-      assert.deepEqual(await consent.grant(A.token,identity,approval),{granted:true});
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,confirm:'no'}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,metrics:['heartRate']}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,metrics:['steps','steps']}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,expiresAt:'2000-01-01T00:00:00Z'}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,expiresAt:new Date(Date.now()+31*86400000).toISOString()}));
+      await assert.rejects(consent.grant('Bearer '+uploadA.token,identity,approval));
+      assert.deepEqual(await consent.grant('Bearer '+A.token,identity,approval),{granted:true});
       assert.equal(await authorized(),A.ownerId);
-      await assert.rejects(consent.grant(B.token,identity,approval));
+      await assert.rejects(consent.grant('Bearer '+B.token,identity,approval));
       for(const id of [{...identity,subject:'other'},{...identity,clientId:'other'},{...identity,issuer:'https://other.example.test/auth'}])await assert.rejects(authorized(id));
       await assert.rejects(authorized(identity,['weight']));
       await assert.rejects(authorized(identity,['steps'],'2025-12-30T21:00:00Z',to));
       await assert.rejects(authorized(identity,['steps'],from,'2026-01-02T21:00:00Z'));
-      await consent.revokeAll(B.token);
+      await consent.revokeAll('Bearer '+B.token);
       assert.equal(await authorized(),A.ownerId);
-      await consent.revokeAll(A.token);
+      await consent.revokeAll('Bearer '+A.token);
       await assert.rejects(authorized());
-      await consent.grant(A.token,identity,approval);
+      await consent.grant('Bearer '+A.token,identity,approval);
       await db.pool.query("UPDATE hb_mcp_read_grants SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[A.ownerId]);
       await assert.rejects(authorized());
-      await consent.grant(A.token,identity,approval);
+      await consent.grant('Bearer '+A.token,identity,approval);
       const hidden=await fetch(base+'/mcp/private',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       assert.equal(hidden.status,404);
     });
@@ -220,7 +220,7 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
 
     const {McpReadConsent}=require('../dist/mcp-read-consent');
     const consent=new McpReadConsent(app.get(Database));
-    await assert.rejects(consent.grant(manage,{issuer:'https://auth.example.test/auth',subject:'test',clientId:'test'},{}),/unavailable in synthetic preview/);
+    await assert.rejects(consent.grant('Bearer '+manage,{issuer:'https://auth.example.test/auth',subject:'test',clientId:'test'},{}),/unavailable in synthetic preview/);
     const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name");
     assert.equal(table.rows[0].name,null);
     const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
