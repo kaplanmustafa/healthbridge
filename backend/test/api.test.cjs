@@ -55,6 +55,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     }
     const nonPreviewMcp=await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
     assert.equal(nonPreviewMcp.status,404);
+    await req('POST','/v1/private/pairing/begin',A.token,{},404);
     const expiry=new Date(Date.now()+86400000).toISOString();
     const issue=(owner,scope,metrics)=>req('POST','/v1/tokens',owner.token,{scope,label:'Synthetic test',metrics,expiresAt:expiry},201);
     const uploadA=await issue(A,'upload',example.selectedMetrics);
@@ -234,6 +235,7 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     assert.deepEqual(await req('GET','/healthz',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     await req('GET','/v1/tokens',null,undefined,401);
+    await req('POST','/v1/private/pairing/begin',manage,{},404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
     const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
     const mcpClient=new MCPClient({name:'preview-integration-test',version:'1.0.0'});
@@ -304,5 +306,39 @@ test('external database requires verified TLS without URL overrides',()=>{
   } finally {
     if(original===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=original;
     if(flag===undefined)delete process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS;else process.env.HEALTHBRIDGE_REQUIRE_VERIFIED_DB_TLS=flag;
+  }
+});
+
+test('opt-in private pairing HTTP API requires management auth, rejects injected identities and cannot grant without verified claim',async()=>{
+  const {createApp}=require('../dist/main');
+  const {Database}=require('../dist/db');
+  const keys=['DATABASE_URL','HEALTHBRIDGE_ENCRYPTION_KEY','HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED','HEALTHBRIDGE_PRIVATE_ISSUER','HEALTHBRIDGE_PRIVATE_RESOURCE','HEALTHBRIDGE_PRIVATE_CLIENT_ID'];
+  const original=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  let app;
+  try{
+    const url=new URL(process.env.TEST_DATABASE_URL);
+    assert.equal(url.pathname,'/healthbridge_test');
+    Object.assign(process.env,{DATABASE_URL:url.href,HEALTHBRIDGE_ENCRYPTION_KEY:randomBytes(32).toString('base64'),HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED:'true',HEALTHBRIDGE_PRIVATE_ISSUER:'https://issuer.example.test/auth',HEALTHBRIDGE_PRIVATE_RESOURCE:'https://mcp.example.test/mcp/private',HEALTHBRIDGE_PRIVATE_CLIENT_ID:'synthetic-client'});
+    app=await createApp();await app.listen(0,'127.0.0.1');
+    const base=await app.getUrl(),owner=await app.get(Database).createUser();
+    const req=async(action,token,body,status,headers={})=>{
+      const r=await fetch(base+'/v1/private/pairing/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},body:JSON.stringify(body)});
+      assert.equal(r.status,status);
+      assert.equal(r.headers.get('cache-control'),'no-store');
+      return r.json();
+    };
+    await req('begin',undefined,{},401);
+    await req('begin',owner.token,{owner_id:owner.ownerId},400);
+    await req('begin',owner.token,{},403,{Origin:'https://evil.example'});
+    const p=await req('begin',owner.token,{},201);
+    assert.equal(p.code.length,43);
+    await req('claim',owner.token,{code:p.code,subject:'injected'},400);
+    await req('claim',undefined,{code:p.code},401);
+    await req('confirm',owner.token,{id:p.id,proof:p.code,consent:{confirm:'ALLOW_CHATGPT_HEALTH_READ',version:'chatgpt-health-read-v1',metrics:['steps'],from:'2025-12-31T21:00:00Z',to:'2026-01-01T21:00:00Z',expiresAt:new Date(Date.now()+86400000).toISOString()}},403);
+    await req('cancel',owner.token,{},201);
+    await req('revoke',owner.token,{},201);
+  }finally{
+    if(app)await app.close();
+    for(const k of keys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}
   }
 });
