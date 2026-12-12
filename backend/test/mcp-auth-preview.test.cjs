@@ -54,6 +54,12 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
       const input=enc({alg:'EdDSA',kid:'test-key',typ:'JWT'})+'.'+enc({iss:issuer,aud:resource,sub:'synthetic-account',client_id:'test-client',scope:'openid',iat:now,exp:now+600,...extra});
       return input+'.'+sign(null,Buffer.from(input),key).toString('base64url');
     };
+    const {privateIdentityVerifier}=require('../dist/private-pairing-auth');
+    const verify=privateIdentityVerifier({issuer,resource,clientId:'test-client'});
+    assert.deepEqual(await verify('Bearer '+make()),{issuer,subject:'synthetic-account',clientId:'test-client'});
+    assert.deepEqual(await verify('Bearer '+make({aud:[resource,issuer+'/oauth2/userinfo']})),{issuer,subject:'synthetic-account',clientId:'test-client'});
+    for(const token of [make({},wrongKey),make({client_id:'other'}),make({client_id:undefined}),make({aud:'https://wrong.example/mcp'}),make({iss:issuer+'/other'}),make({scope:'profile'}),make({exp:1})])await assert.rejects(verify('Bearer '+token));
+    await assert.rejects(verify(undefined));
     const call=async(token,extra={})=>fetch(resource,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',...(token?{Authorization:'Bearer '+token}:{}),...extra},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})});
     const challenge=await fetch(resource);assert.equal(challenge.status,401);assert.match(challenge.headers.get('www-authenticate'),/resource_metadata/);
     const publicClient=new Client({name:'Anonymous scanner',version:'1.0.0'});
@@ -105,4 +111,28 @@ test('verified claims must contain exact issuer, subject, allowlisted audiences,
   for(const v of [undefined,{...baseline,claims:undefined},{...baseline,sub:'other'},{...baseline,scopes:['email']},...[
     {aud:userinfo},{aud:[cfg.resource,cfg.resource]},{aud:[cfg.resource,userinfo,'https://other.example']},{aud:[cfg.resource,'https://other.example']},{aud:'https://other.example'},{exp:undefined},{exp:1},{iss:'https://other.example/auth'},{sub:undefined}
   ].map(claims=>({...baseline,claims:{...baseline.claims,...claims}}))])assert.equal(valid(v),false);
+});
+
+test('private pairing config fails closed, pins private resource and client, rejects preview issuer',()=>{
+  const {privatePairingConfig}=require('../dist/private-pairing-auth');
+  const old={...process.env};
+  try{
+    delete process.env.HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED;
+    assert.equal(privatePairingConfig(),undefined);
+    process.env.HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED='true';
+    process.env.HEALTHBRIDGE_PREVIEW_ONLY='true';
+    assert.throws(privatePairingConfig,/non-preview/);
+    process.env.HEALTHBRIDGE_PREVIEW_ONLY='false';
+    delete process.env.RENDER;
+    process.env.HEALTHBRIDGE_PRIVATE_ISSUER='https://issuer.example/auth';
+    process.env.HEALTHBRIDGE_PRIVATE_RESOURCE='https://mcp.example/mcp/private';
+    process.env.HEALTHBRIDGE_PRIVATE_CLIENT_ID='test-client';
+    assert.deepEqual(privatePairingConfig(),{issuer:'https://issuer.example/auth',resource:'https://mcp.example/mcp/private',clientId:'test-client'});
+    for(const resource of ['http://mcp.example/mcp/private','https://mcp.example/mcp/auth-preview','https://healthbridge-neon-preview.onrender.com/mcp/private','https://mcp.example/mcp/private?x=1']){
+      process.env.HEALTHBRIDGE_PRIVATE_RESOURCE=resource;assert.throws(privatePairingConfig);
+    }
+    process.env.HEALTHBRIDGE_PRIVATE_RESOURCE='https://mcp.example/mcp/private';
+    process.env.HEALTHBRIDGE_PRIVATE_ISSUER='https://ep-super-math-bgo408yd.neonauth.c-9.eu-central-1.aws.neon.tech/healthbridge_preview/auth';
+    assert.throws(privatePairingConfig,/Preview identity/);
+  }finally{process.env=old;}
 });
