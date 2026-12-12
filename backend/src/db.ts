@@ -3,6 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { encryptionKey, newToken, tokenHash } from './security';
 import { previewMode } from './preview';
+import { MCP_CONSENT_DDL } from './mcp-read-consent';
 
 // Require certificate and hostname verification when connecting to a third-party DB.
 export function databaseUrl(): string {
@@ -58,6 +59,7 @@ export class Database implements OnModuleInit, OnModuleDestroy {
       const bootstrap = await client.query('SELECT singleton FROM hb_preview_bootstrap');
       const preview = previewMode();
       if (!preview && bootstrap.rowCount) throw new Error('A preview database cannot be used as a regular database');
+      if (!preview) await client.query(MCP_CONSENT_DDL);
       if (preview && !bootstrap.rowCount) {
         const hash = process.env.HEALTHBRIDGE_PREVIEW_OWNER_HASH ?? '';
         if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('A valid locally generated preview owner hash is required for first boot');
