@@ -8,8 +8,9 @@ import { Api } from './api';
 import { previewMode } from './preview';
 import { PreviewMcpController } from './mcp-preview';
 import { installAuthPreview } from './mcp-auth-preview';
+import { PrivatePairingApi } from './private-pairing-api';
 
-@Module({controllers:[Api,PreviewMcpController],providers:[Database]})
+@Module({controllers:[Api,PreviewMcpController,PrivatePairingApi],providers:[Database]})
 class AppModule {}
 @Catch()
 class SafeErrors implements ExceptionFilter {
