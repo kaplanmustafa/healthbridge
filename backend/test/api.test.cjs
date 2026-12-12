@@ -110,6 +110,38 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const summary=await req('GET','/v1/health/summary'+range,readA.token,undefined,200);
       assert.equal(summary.metrics.length,1);assert.equal(summary.metrics[0].recordCount,2);
     });
+    const {McpReadConsent,CONSENT_VERSION}=require('../dist/mcp-read-consent');
+    const consent=new McpReadConsent(db);
+    const identity={issuer:'https://auth.example.test/auth',subject:'synthetic-subject-A',clientId:'synthetic-client-A'};
+    const from='2025-12-31T21:00:00Z',to='2026-01-01T21:00:00Z';
+    const approval={confirm:'ALLOW_CHATGPT_HEALTH_READ',version:CONSENT_VERSION,metrics:['steps'],from,to,expiresAt:expiry};
+    const authorized=(id=identity,m=['steps'],a=from,b=to)=>consent.authorized(id,m,a,b,async(_c,owner)=>owner);
+    await t.test('internal MCP consent binds exact identity, owner, metrics, time and expiry; revoke denies reads',async()=>{
+      await assert.rejects(authorized());
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,confirm:'no'}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,metrics:['heartRate']}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,metrics:['steps','steps']}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,expiresAt:'2000-01-01T00:00:00Z'}));
+      await assert.rejects(consent.grant('Bearer '+A.token,identity,{...approval,expiresAt:new Date(Date.now()+31*86400000).toISOString()}));
+      await assert.rejects(consent.grant('Bearer '+uploadA.token,identity,approval));
+      assert.deepEqual(await consent.grant('Bearer '+A.token,identity,approval),{granted:true});
+      assert.equal(await authorized(),A.ownerId);
+      await assert.rejects(consent.grant('Bearer '+B.token,identity,approval));
+      for(const id of [{...identity,subject:'other'},{...identity,clientId:'other'},{...identity,issuer:'https://other.example.test/auth'}])await assert.rejects(authorized(id));
+      await assert.rejects(authorized(identity,['weight']));
+      await assert.rejects(authorized(identity,['steps'],'2025-12-30T21:00:00Z',to));
+      await assert.rejects(authorized(identity,['steps'],from,'2026-01-02T21:00:00Z'));
+      await consent.revokeAll('Bearer '+B.token);
+      assert.equal(await authorized(),A.ownerId);
+      await consent.revokeAll('Bearer '+A.token);
+      await assert.rejects(authorized());
+      await consent.grant('Bearer '+A.token,identity,approval);
+      await db.pool.query("UPDATE hb_mcp_read_grants SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[A.ownerId]);
+      await assert.rejects(authorized());
+      await consent.grant('Bearer '+A.token,identity,approval);
+      const hidden=await fetch(base+'/mcp/private',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      assert.equal(hidden.status,404);
+    });
     await t.test('token listings never reveal keys; revoke and delete owner data',async()=>{
       const list=await req('GET','/v1/tokens',A.token,undefined,200);
       assert.ok(!JSON.stringify(list).includes(uploadA.token));
@@ -119,6 +151,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await req('DELETE','/v1/health/records',A.token,{confirm:'no'},400);
       const erased=await req('DELETE','/v1/health/records',A.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
       assert.equal(erased.deleted,4);
+      await assert.rejects(authorized());
       await req('POST','/v1/health/sync',uploadA.token,clone(),401);
       assert.equal((await req('GET',steps,readB.token,undefined,200)).records[0].value,42);
       const r=await db.pool.query('SELECT count(*)::int AS count FROM hb_records WHERE owner_id=$1',[A.ownerId]);
@@ -185,6 +218,11 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     const stream=await fetch(base+'/mcp');
     assert.equal(stream.status,405);
 
+    const {McpReadConsent}=require('../dist/mcp-read-consent');
+    const consent=new McpReadConsent(app.get(Database));
+    await assert.rejects(consent.grant('Bearer '+manage,{issuer:'https://auth.example.test/auth',subject:'test',clientId:'test'},{}),/unavailable in synthetic preview/);
+    const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name");
+    assert.equal(table.rows[0].name,null);
     const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
     const nonFixture=clone();nonFixture.records[0].value=351;
     await req('POST','/v1/health/sync',token.token,nonFixture,403);

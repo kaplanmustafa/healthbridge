@@ -138,6 +138,7 @@ export class Api {
     return this.db.authorized(auth,'manage',async(c,g)=>{
       if (object(body).confirm!=='DELETE_ALL_HEALTH_DATA') throw new BadRequestException('Explicit confirmation required');
       await c.query("UPDATE hb_tokens SET revoked_at=COALESCE(revoked_at,now()) WHERE owner_id=$1 AND scope<>'manage'",[g.owner_id]);
+      if(!previewMode()) await c.query('UPDATE hb_mcp_read_grants SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE owner_id=$1',[g.owner_id]);
       const r=await c.query('DELETE FROM hb_records WHERE owner_id=$1',[g.owner_id]);
       return {deleted:r.rowCount,accessTokensRevoked:true};
     });
