@@ -213,3 +213,161 @@ struct CloudPreviewClient {
         guard http.statusCode == expected else { throw HealthBridgeError.httpError(http.statusCode) }
     }
 }
+
+// Private pairing transport foundation. No UI or HealthKit caller is wired.
+// Trust only a reviewed, build-time origin; never use the general export endpoint,
+// preview host, or a user-entered URL as a management-credential destination.
+enum PrivatePairingClientError: Error {
+    case notConfigured, invalidOrigin, invalidCredential, invalidProof, invalidReceipt
+}
+
+struct PrivatePairingReceipt: Decodable {
+    let id: UUID
+    let code: String
+    let expiresAt: String
+}
+
+struct PrivatePairingClient {
+    enum Action: String { case begin, confirm, cancel, revoke; case redeem = "enrollment/redeem" }
+    private let origin: URL
+
+    init(bundle: Bundle = .main) throws {
+        guard let configured = bundle.object(forInfoDictionaryKey: "HealthBridgePrivatePairingOrigin") as? String,
+              !configured.isEmpty else { throw PrivatePairingClientError.notConfigured }
+        origin = try Self.validOrigin(configured)
+    }
+
+    static func validOrigin(_ value: String) throws -> URL {
+        let url = try EndpointValidator.url(from: value)
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = parts.host, host == host.lowercased(),
+              parts.scheme == "https", parts.port == nil,
+              parts.percentEncodedPath.isEmpty,
+              !host.hasSuffix("."), host.contains("."),
+              !EndpointValidator.isPreviewHost(url),
+              host != "ep-super-math-bgo408yd.neonauth.c-9.eu-central-1.aws.neon.tech",
+              value == "https://" + host else { throw PrivatePairingClientError.invalidOrigin }
+        return url
+    }
+
+    static func validSecret(_ value: String) -> Bool {
+        value.utf8.count == 43 && value.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) ||
+            (48...57).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
+
+    struct EmptyBody: Encodable {}
+    struct EnrollmentBody: Encodable { let code: String }
+    struct SessionReceipt: Decodable {
+        let token: String
+        let scope: String
+        let expiresAt: String
+    }
+    struct Confirmation: Encodable {
+        let id: String
+        let proof: String
+        let consent: PrivateReadConsentRequest
+    }
+    private struct Receipt: Decodable {
+        let granted: Bool?
+        let cancelled: Bool?
+        let revoked: Bool?
+    }
+
+    static func request<B: Encodable>(origin: URL, action: Action, token: String?, body: B) throws -> URLRequest {
+        let approved = try validOrigin(origin.absoluteString)
+        if action == .redeem {
+            guard token == nil else { throw PrivatePairingClientError.invalidCredential }
+        } else {
+            guard let token, token.hasPrefix("hbp_"), validSecret(String(token.dropFirst(4))) else {
+                throw PrivatePairingClientError.invalidCredential
+            }
+        }
+        var request = URLRequest(url: approved.appendingPathComponent("v1/private/pairing/" + action.rawValue))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        request.httpBody = try JSONEncoder().encode(body)
+        return request
+    }
+
+    static func validateBegin(_ data: Data, now: Date = Date()) throws -> PrivatePairingReceipt {
+        let receipt = try JSONDecoder().decode(PrivatePairingReceipt.self, from: data)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard validSecret(receipt.code), let expiry = formatter.date(from: receipt.expiresAt),
+              expiry > now, expiry.timeIntervalSince(now) <= 610 else {
+            throw PrivatePairingClientError.invalidReceipt
+        }
+        return receipt
+    }
+
+    private func perform<B: Encodable>(_ action: Action, token: String?, body: B) async throws -> Data {
+        try Task.checkCancellation()
+        let request = try Self.request(origin: origin, action: action, token: token, body: body)
+        let session = privateAPISession()
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw HealthBridgeError.invalidResponse
+        }
+        guard http.statusCode == 201 else { throw HealthBridgeError.httpError(http.statusCode) }
+        guard data.count <= 8192 else { throw PrivatePairingClientError.invalidReceipt }
+        return data
+    }
+
+    static func validateSession(_ data: Data, now: Date = Date()) throws -> SessionReceipt {
+        let receipt = try JSONDecoder().decode(SessionReceipt.self, from: data)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard receipt.scope == "pairing-only", receipt.token.hasPrefix("hbp_"),
+              validSecret(String(receipt.token.dropFirst(4))),
+              let expiry = formatter.date(from: receipt.expiresAt),
+              expiry > now, expiry.timeIntervalSince(now) <= 910 else {
+            throw PrivatePairingClientError.invalidReceipt
+        }
+        return receipt
+    }
+
+    // Enrollment code comes from a trusted owner interface, never chat or URLs.
+    // Keep the resulting short-lived token in memory; no export-vault reuse.
+    func redeem(code: String) async throws -> SessionReceipt {
+        guard Self.validSecret(code) else { throw PrivatePairingClientError.invalidProof }
+        let data = try await perform(.redeem, token: nil, body: EnrollmentBody(code: code))
+        return try Self.validateSession(data)
+    }
+
+    // Pairing operations accept only the short-lived pairing-only session.
+    func begin(sessionToken: String) async throws -> PrivatePairingReceipt {
+        let data = try await perform(.begin, token: sessionToken, body: EmptyBody())
+        return try Self.validateBegin(data)
+    }
+
+    func confirm(sessionToken: String, id: UUID, proof: String, metrics: Set<PrivateReadMetric>,
+                 from: Date, to: Date, expiresAt: Date, accepted: Bool) async throws {
+        guard Self.validSecret(proof) else { throw PrivatePairingClientError.invalidProof }
+        let consent = try PrivateReadConsentRequest(metrics: metrics, from: from, to: to,
+            expiresAt: expiresAt, accepted: accepted)
+        let data = try await perform(.confirm, token: sessionToken,
+            body: Confirmation(id: id.uuidString.lowercased(), proof: proof, consent: consent))
+        let receipt = try JSONDecoder().decode(Receipt.self, from: data)
+        guard receipt.granted == true else { throw PrivatePairingClientError.invalidReceipt }
+    }
+
+    func cancel(sessionToken: String) async throws {
+        let data = try await perform(.cancel, token: sessionToken, body: EmptyBody())
+        guard try JSONDecoder().decode(Receipt.self, from: data).cancelled == true else {
+            throw PrivatePairingClientError.invalidReceipt
+        }
+    }
+
+    func revoke(sessionToken: String) async throws {
+        let data = try await perform(.revoke, token: sessionToken, body: EmptyBody())
+        guard try JSONDecoder().decode(Receipt.self, from: data).revoked == true else {
+            throw PrivatePairingClientError.invalidReceipt
+        }
+    }
+}
