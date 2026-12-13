@@ -193,3 +193,64 @@ final class SummaryViewModel: ObservableObject {
         }
     }
 }
+
+
+/// Explicit, user-initiated sharing of an already computed on-device summary.
+/// No HealthKit queries, networking, record identifiers, device names or credentials.
+enum LocalSummaryShare {
+    private struct Row: Encodable {
+        let metric: String
+        let value: Double?
+        let unit: String
+        let status: String
+        let aggregation: String
+        enum CodingKeys: String, CodingKey { case metric, value, unit, status, aggregation }
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(metric, forKey: .metric)
+            try c.encode(value, forKey: .value)
+            try c.encode(unit, forKey: .unit)
+            try c.encode(status, forKey: .status)
+            try c.encode(aggregation, forKey: .aggregation)
+        }
+    }
+    private struct Payload: Encodable {
+        let schemaVersion = 1
+        let rangeStart: String
+        let rangeEnd: String
+        let summaries: [Row]
+        let note = "On-device HealthKit summaries of available readings, not a complete medical record. Missing or unreadable values are null. Sleep is the union of recorded asleep intervals; totals may differ from Apple Health."
+    }
+
+    static func text(entries: [SummaryEntry], window: DateInterval, selected: Set<PrivateReadMetric>,
+                     accepted: Bool) throws -> String {
+        guard accepted else { throw HealthBridgeError.missingConsent }
+        guard window.start < window.end, !selected.isEmpty else { throw HealthBridgeError.invalidRange }
+        let allowed = Set(selected.map(\.rawValue))
+        let chosen = entries.filter { allowed.contains($0.id) }
+        guard Set(chosen.map(\.id)) == allowed, chosen.count == allowed.count else {
+            throw HealthBridgeError.invalidResponse
+        }
+        let rows = chosen.map { entry -> Row in
+            let value = entry.readFailed ? nil : entry.value.flatMap { $0.isFinite ? $0 : nil }
+            let aggregation: String
+            switch entry.definition.aggregation {
+            case .total: aggregation = "HealthKit cumulative sum"
+            case .average: aggregation = "HealthKit discrete average"
+            case .latest: aggregation = "HealthKit most recent"
+            case .sleepDuration: aggregation = "union of recorded asleep intervals"
+            }
+            return Row(metric: entry.id, value: value, unit: entry.unit,
+                       status: entry.readFailed ? "read_failed" : value == nil ? "missing" : "recorded",
+                       aggregation: aggregation)
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        let payload = Payload(rangeStart: formatter.string(from: window.start),
+                              rangeEnd: formatter.string(from: window.end), summaries: rows)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return String(decoding: try encoder.encode(payload), as: UTF8.self)
+    }
+}
