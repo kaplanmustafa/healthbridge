@@ -55,6 +55,8 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     }
     const nonPreviewMcp=await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
     assert.equal(nonPreviewMcp.status,404);
+    assert.equal((await fetch(base+'/mcp/private')).status,404);
+    assert.equal((await fetch(base+'/.well-known/oauth-protected-resource/mcp/private')).status,404);
     await req('POST','/v1/private/pairing/begin',A.token,{},404);
     const expiry=new Date(Date.now()+86400000).toISOString();
     const issue=(owner,scope,metrics)=>req('POST','/v1/tokens',owner.token,{scope,label:'Synthetic test',metrics,expiresAt:expiry},201);
@@ -180,6 +182,42 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const bIdentity={...identity,subject:'synthetic-subject-B'};
       await grant(mb,bIdentity);
       const b=await privateSummary.read(bIdentity,['steps'],from,to);
+      const {createPrivateSummaryMcpServer}=require('../dist/private-summary-mcp');
+      const {InMemoryTransport}=require('@modelcontextprotocol/sdk/inMemory.js');
+      const {Client:McpClient}=require('@modelcontextprotocol/sdk/client/index.js');
+      async function withClient(id,run){
+        const server=createPrivateSummaryMcpServer(privateSummary,{identity:id,challenge:'Bearer resource_metadata="https://example.test/metadata"'});
+        const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+        const client=new McpClient({name:'synthetic-test',version:'1.0.0'});
+        try{
+          await server.connect(serverTransport);
+          await client.connect(clientTransport);
+          await run(client);
+        }finally{await client.close();await server.close();}
+      }
+      const args={metrics:['steps'],from,to};
+      await withClient(undefined,async client=>{
+        assert.equal((await client.listTools()).tools.length,1);
+        const r=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.equal(r.isError,true);
+        assert.equal(r.structuredContent,undefined);
+        assert.ok(r._meta['mcp/www_authenticate']);
+      });
+      await withClient(bIdentity,async client=>{
+        const r=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.equal(r.structuredContent.summaries[0].value,42);
+        assert.ok(!JSON.stringify(r).includes(example.records[0].id));
+        for(const input of [{...args,owner:A.ownerId},{...args,metrics:['sleep']},{...args,metrics:['steps','steps']}]) {
+          const denied=await client.callTool({name:'healthbridge_get_health_summary',arguments:input});
+          assert.equal(denied.isError,true);
+          assert.equal(denied.structuredContent,undefined);
+        }
+      });
+      await withClient({...identity,subject:'unlinked'},async client=>{
+        const denied=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.equal(denied.isError,true);
+        assert.equal(denied.structuredContent,undefined);
+      });
       assert.equal(b.summaries[0].value,42);
       assert.equal(b.summaries[0].status,'recorded');
       assert.ok(!JSON.stringify(b).includes('Synthetic Example'));
@@ -263,6 +301,7 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     await req('GET','/v1/tokens',null,undefined,401);
     await req('POST','/v1/private/pairing/begin',manage,{},404);
+    assert.equal((await fetch(base+'/mcp/private')).status,404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
     const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
     const mcpClient=new MCPClient({name:'preview-integration-test',version:'1.0.0'});
