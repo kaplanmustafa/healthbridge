@@ -121,6 +121,35 @@ final class ExportTests: XCTestCase {
         XCTAssertThrowsError(try PrivatePairingClient.validateBegin(receipt("invalid", 600), now: now))
     }
 
+    func testLocalSummaryShareRequiresConsentAndOnlySelectedMetrics() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let range = DateInterval(start: start, duration: 86400)
+        let entries = [
+            SummaryEntry(definition: .init(metric: .steps, aggregation: .total), value: 350, unit: "count", readFailed: false),
+            SummaryEntry(definition: .init(metric: .weight, aggregation: .latest), value: nil, unit: "kg", readFailed: false),
+            SummaryEntry(definition: .init(metric: .sleep, aggregation: .sleepDuration), value: 60, unit: "min", readFailed: true),
+            SummaryEntry(definition: .init(metric: .heartRate, aggregation: .average), value: 80, unit: "bpm", readFailed: false)
+        ]
+        XCTAssertThrowsError(try LocalSummaryShare.text(entries: entries, window: range, selected: [.steps], accepted: false))
+        XCTAssertThrowsError(try LocalSummaryShare.text(entries: entries, window: range, selected: [], accepted: true))
+        XCTAssertThrowsError(try LocalSummaryShare.text(entries: [entries[0]], window: range, selected: [.weight], accepted: true))
+        let text = try LocalSummaryShare.text(entries: entries, window: range, selected: [.steps, .weight, .sleep], accepted: true)
+        let data = try XCTUnwrap(text.data(using: .utf8))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let rows = try XCTUnwrap(object["summaries"] as? [[String: Any]])
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertEqual(rows[0]["value"] as? Double, 350)
+        XCTAssertTrue(rows[1]["value"] is NSNull)
+        XCTAssertTrue(rows[2]["value"] is NSNull)
+        XCTAssertEqual(rows[2]["status"] as? String, "read_failed")
+        XCTAssertFalse(text.contains("heartRate"))
+        XCTAssertFalse(text.contains("sourceBundleIdentifier"))
+        XCTAssertFalse(text.contains("record_id"))
+        let onlySteps = try LocalSummaryShare.text(entries: entries, window: range, selected: [.steps], accepted: true)
+        XCTAssertFalse(onlySteps.contains("\"weight\""))
+        XCTAssertFalse(onlySteps.contains("\"sleep\""))
+    }
+
     func testJSONSchemaAndRecords() throws {
         let export = fixture()
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: ExportService.json(export)) as? [String: Any])
