@@ -347,6 +347,9 @@ private struct IntegrationScreen: View {
                 .cardStyle()
 
                 CloudPreviewPanel()
+                #if DEBUG
+                PrivateConsentPreview()
+                #endif
 
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Bağlantı bilgileri", icon: "link")

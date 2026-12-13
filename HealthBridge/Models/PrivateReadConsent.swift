@@ -1,0 +1,53 @@
+import Foundation
+
+enum PrivateReadMetric: String, CaseIterable, Identifiable, Codable {
+    case steps, weight, sleep
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .steps: return "Adım"
+        case .weight: return "Kilo"
+        case .sleep: return "Uyku"
+        }
+    }
+}
+
+enum PrivateReadConsentError: Error {
+    case missingConsent, missingMetrics, invalidRange, invalidExpiry
+}
+
+/// Only describes consent. It does not authenticate, read HealthKit or send requests.
+struct PrivateReadConsentRequest: Encodable {
+    static let version = "chatgpt-health-read-v1"
+    static let maximumDuration: TimeInterval = 30 * 86400
+    let confirm: String
+    let version: String
+    let metrics: [String]
+    let from: String
+    let to: String
+    let expiresAt: String
+
+    init(metrics: Set<PrivateReadMetric>, from: Date, to: Date, expiresAt: Date,
+         accepted: Bool, now: Date = Date()) throws {
+        guard accepted else { throw PrivateReadConsentError.missingConsent }
+        guard !metrics.isEmpty else { throw PrivateReadConsentError.missingMetrics }
+        guard from.timeIntervalSince1970.isFinite, to.timeIntervalSince1970.isFinite,
+              to > from, to <= now,
+              to.timeIntervalSince(from) <= Self.maximumDuration else {
+            throw PrivateReadConsentError.invalidRange
+        }
+        guard expiresAt.timeIntervalSince1970.isFinite, expiresAt > now,
+              expiresAt.timeIntervalSince(now) <= Self.maximumDuration else {
+            throw PrivateReadConsentError.invalidExpiry
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        self.confirm = "ALLOW_CHATGPT_HEALTH_READ"
+        self.version = Self.version
+        self.metrics = metrics.map(\.rawValue).sorted()
+        self.from = formatter.string(from: from)
+        self.to = formatter.string(from: to)
+        self.expiresAt = formatter.string(from: expiresAt)
+    }
+}

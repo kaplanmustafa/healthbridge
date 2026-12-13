@@ -14,6 +14,32 @@ final class ExportTests: XCTestCase {
                             selectedMetrics: ["steps"], timeZone: "Europe/Istanbul", records: [record])
     }
 
+    func testPrivateReadConsentMatchesBackendContract() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let start = now.addingTimeInterval(-7 * 86400)
+        let expires = now.addingTimeInterval(7 * 86400)
+        let consent = try PrivateReadConsentRequest(metrics: [.sleep, .steps], from: start, to: now,
+            expiresAt: expires, accepted: true, now: now)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(consent)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), Set(["confirm", "version", "metrics", "from", "to", "expiresAt"]))
+        XCTAssertEqual(json["confirm"] as? String, "ALLOW_CHATGPT_HEALTH_READ")
+        XCTAssertEqual(json["version"] as? String, "chatgpt-health-read-v1")
+        XCTAssertEqual(json["metrics"] as? [String], ["sleep", "steps"])
+        XCTAssertTrue((json["to"] as? String)?.hasSuffix("Z") == true)
+        for (metrics, from, to, expiry, accepted) in [
+            (Set<PrivateReadMetric>(), start, now, expires, true),
+            (Set([PrivateReadMetric.steps]), start, now, expires, false),
+            (Set([PrivateReadMetric.steps]), now, start, expires, true),
+            (Set([PrivateReadMetric.steps]), now.addingTimeInterval(-31 * 86400), now, expires, true),
+            (Set([PrivateReadMetric.steps]), start, now.addingTimeInterval(1), expires, true),
+            (Set([PrivateReadMetric.steps]), start, now, now, true),
+            (Set([PrivateReadMetric.steps]), start, now, now.addingTimeInterval(31 * 86400), true)
+        ] {
+            XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: metrics, from: from, to: to,
+                expiresAt: expiry, accepted: accepted, now: now))
+        }
+    }
+
     func testJSONSchemaAndRecords() throws {
         let export = fixture()
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: ExportService.json(export)) as? [String: Any])
