@@ -174,6 +174,32 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const hidden=await fetch(base+'/mcp/private',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       assert.equal(hidden.status,404);
     });
+    const {PrivateHealthSummary}=require('../dist/private-health-summary');
+    const privateSummary=new PrivateHealthSummary(db);
+    await t.test('private summaries honor consent and isolate owners without disclosing raw records',async()=>{
+      const bIdentity={...identity,subject:'synthetic-subject-B'};
+      await grant(mb,bIdentity);
+      const b=await privateSummary.read(bIdentity,['steps'],from,to);
+      assert.equal(b.summaries[0].value,42);
+      assert.equal(b.summaries[0].status,'recorded');
+      assert.ok(!JSON.stringify(b).includes('Synthetic Example'));
+      assert.ok(!JSON.stringify(b).includes(example.records[0].id));
+      const a=await privateSummary.read(identity,['steps'],from,to);
+      assert.equal(a.summaries[0].status,'ambiguous'); // overlapping repeated raw interval
+      assert.equal(a.summaries[0].value,null);
+      await assert.rejects(privateSummary.read(identity,['sleep'],from,to));
+      await assert.rejects(privateSummary.read({...identity,subject:'unknown'},['steps'],from,to));
+      await assert.rejects(privateSummary.read(identity,['steps'],'2025-12-30T21:00:00Z',to));
+      const pending=await pair();
+      await consent.confirmPairing(ma,pending.id,pending.proof,{...approval,metrics:['steps','sleep','weight']});
+      const result=await privateSummary.read(identity,['sleep','weight'],from,to);
+      assert.equal(result.summaries[0].value,60);
+      assert.equal(result.summaries[1].status,'missing');
+      assert.equal(result.summaries[1].value,null);
+      await consent.revokeAll(ma);
+      await assert.rejects(privateSummary.read(identity,['steps'],from,to));
+      await grant();
+    });
     await t.test('token listings never reveal keys; revoke and delete owner data',async()=>{
       const list=await req('GET','/v1/tokens',A.token,undefined,200);
       assert.ok(!JSON.stringify(list).includes(uploadA.token));
@@ -184,6 +210,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const outstanding=await pair();
       const erased=await req('DELETE','/v1/health/records',A.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
       assert.equal(erased.deleted,4);
+      await assert.rejects(privateSummary.read(identity,['steps'],from,to));
       await assert.rejects(consent.confirmPairing(ma,outstanding.id,outstanding.proof,approval));
       await assert.rejects(authorized());
       await req('POST','/v1/health/sync',uploadA.token,clone(),401);
