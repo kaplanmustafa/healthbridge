@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Unauthorize
 import type { PoolClient } from 'pg';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import type { Database } from './db';
+import { authorizedPairing } from './private-device-enrollment';
 import { previewMode } from './preview';
 
 // Internal foundation only. No controller, public route, MCP tool, or runtime activation.
@@ -85,7 +86,7 @@ export class McpReadConsent {
   // A management header and a claimant's verified identity are never read from JSON.
   async beginPairing(managementAuth:unknown) {
     enabled();
-    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+    return authorizedPairing(this.db,managementAuth,async(c,g)=>{
       // One active pairing per owner. Remove expired or cancelled challenges.
       await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
       const id=randomUUID(),code=randomBytes(32).toString('base64url');
@@ -115,7 +116,7 @@ export class McpReadConsent {
     enabled();
     if(typeof id!=='string'||!uuidPattern.test(id))throw new BadRequestException('Invalid pairing ID');
     const hash=secretHash(proof),consent=validateConsent(request);
-    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+    return authorizedPairing(this.db,managementAuth,async(c,g)=>{
       const r=await c.query(`SELECT issuer,subject,client_id FROM hb_mcp_pairings
         WHERE id=$1 AND owner_id=$2 AND proof_hash=$3 AND expires_at>clock_timestamp()
         AND consumed_at IS NULL AND cancelled_at IS NULL FOR UPDATE`,[id,g.owner_id,hash]);
@@ -129,14 +130,14 @@ export class McpReadConsent {
   }
   async cancelPairing(managementAuth:unknown) {
     enabled();
-    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+    return authorizedPairing(this.db,managementAuth,async(c,g)=>{
       await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
       return {cancelled:true};
     });
   }
   async revokeAll(managementAuth:unknown) {
     enabled();
-    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+    return authorizedPairing(this.db,managementAuth,async(c,g)=>{
       await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
       await c.query('UPDATE hb_mcp_read_grants SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE owner_id=$1',[g.owner_id]);
       return {revoked:true};
