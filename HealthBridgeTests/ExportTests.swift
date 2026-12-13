@@ -40,6 +40,58 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testPrivatePairingTransportUsesOnlyApprovedOrigin() throws {
+        XCTAssertThrowsError(try PrivatePairingClient())
+        for origin in ["http://private.example.org", CloudPreviewClient.origin,
+                       "https://private.example.org/path", "https://private.example.org:443",
+                       "https://private.example.org?x=1", "https://a:b@private.example.org",
+                       "https://private.example.org.", "https://private.example.org#x",
+                       "https://ep-super-math-bgo408yd.neonauth.c-9.eu-central-1.aws.neon.tech"] {
+            XCTAssertThrowsError(try PrivatePairingClient.validOrigin(origin), origin)
+        }
+        let origin = try PrivatePairingClient.validOrigin("https://private.example.org")
+        let token = "hb_" + String(repeating: "a", count: 43)
+        let request = try PrivatePairingClient.request(origin: origin, action: .begin,
+            token: token, body: PrivatePairingClient.EmptyBody())
+        XCTAssertEqual(request.url?.absoluteString, "https://private.example.org/v1/private/pairing/begin")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer " + token)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertTrue(json.isEmpty)
+        for invalid in ["", token + "\n", token + " ", "hb_short", "Bearer " + token] {
+            XCTAssertThrowsError(try PrivatePairingClient.request(origin: origin, action: .begin,
+                token: invalid, body: PrivatePairingClient.EmptyBody()))
+        }
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let consent = try PrivateReadConsentRequest(metrics: [.weight], from: now.addingTimeInterval(-86400),
+            to: now, expiresAt: now.addingTimeInterval(86400), accepted: true, now: now)
+        let id = UUID().uuidString.lowercased()
+        let proof = String(repeating: "b", count: 43)
+        let confirm = try PrivatePairingClient.request(origin: origin, action: .confirm, token: token,
+            body: PrivatePairingClient.Confirmation(id: id, proof: proof, consent: consent))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(confirm.httpBody)) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), Set(["id", "proof", "consent"]))
+        XCTAssertEqual(body["proof"] as? String, proof)
+        XCTAssertFalse(String(decoding: try XCTUnwrap(confirm.httpBody), as: UTF8.self).contains(token))
+        XCTAssertFalse(PrivatePairingClient.validSecret(proof + "\n"))
+    }
+
+    func testPrivatePairingReceiptRejectsExpiredOrInvalidSecret() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let code = String(repeating: "a", count: 43)
+        let id = UUID()
+        func receipt(_ secret: String, _ seconds: Double) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["id": id.uuidString, "code": secret,
+                "expiresAt": formatter.string(from: now.addingTimeInterval(seconds))])
+        }
+        XCTAssertEqual(try PrivatePairingClient.validateBegin(receipt(code, 600), now: now).id, id)
+        XCTAssertThrowsError(try PrivatePairingClient.validateBegin(receipt(code, 0), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateBegin(receipt(code, 3600), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateBegin(receipt("invalid", 600), now: now))
+    }
+
     func testJSONSchemaAndRecords() throws {
         let export = fixture()
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: ExportService.json(export)) as? [String: Any])
