@@ -4,6 +4,9 @@ import UIKit
 @MainActor
 struct SummaryScreen: View {
     @ObservedObject var model: SummaryViewModel
+    @State private var shareSelection: Set<PrivateReadMetric> = []
+    @State private var shareAccepted = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ScrollView {
@@ -12,7 +15,7 @@ struct SummaryScreen: View {
                     Label("Sağlık verilerini özetle", systemImage: "chart.bar.xaxis")
                         .font(.title2.bold())
                         .foregroundStyle(.tint)
-                    Text("Seçtiğin ölçümleri bugün, son 7 veya 30 gün için yalnızca bu cihazda hesapla. Özetler başka bir hizmete gönderilmez.")
+                    Text("Seçtiğin ölçümleri bugün, son 7 veya 30 gün için yalnızca bu cihazda hesapla. Özetler kendiliğinden başka bir hizmete gönderilmez.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Picker("Dönem", selection: $model.period) {
                         ForEach(SummaryPeriod.allCases) { period in
@@ -77,6 +80,7 @@ struct SummaryScreen: View {
                         }
                         Text("Adım ve enerji gibi toplamlar HealthKit istatistiklerinden gelir; uyku, uyku olarak işaretlenmiş örtüşen sürelerin birleşimidir. Kaynak önceliği ve dönem sınırları nedeniyle Apple Sağlık ekranından farklı olabilir. Eksik ölçüm sıfır kabul edilmez.")
                             .font(.caption).foregroundStyle(.secondary)
+                        sharePanel(range: range)
                         Button("Özeti temizle", role: .destructive) { model.clear() }
                             .font(.caption)
                     }
@@ -89,6 +93,50 @@ struct SummaryScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
+        .onChange(of: model.window) { _, _ in resetShare() }
+        .onChange(of: model.selection) { _, _ in resetShare() }
+        .onChange(of: model.busy) { _, _ in resetShare() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { resetShare() } }
+        .onDisappear { resetShare() }
+    }
+
+    private func sharePanel(range: DateInterval) -> some View {
+        let available = PrivateReadMetric.allCases.filter { metric in
+            model.entries.contains { $0.id == metric.rawValue }
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            if !available.isEmpty {
+                Divider()
+                Label("Yalnızca özeti paylaş", systemImage: "square.and.arrow.up")
+                    .font(.headline)
+                Text("Seçilen ölçümlerin hesaplanmış özeti, tarih aralığı ve okuma durumu paylaşılır. Ham kayıtlar veya cihaz bilgileri dahil edilmez. Alıcıyı iOS paylaşım ekranından sen seçersin. Bu işlem hassas kişisel veri içerebilir.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(available) { metric in
+                    Toggle(metric.title, isOn: Binding(
+                        get: { shareSelection.contains(metric) },
+                        set: { value in
+                            shareAccepted = false
+                            if value { shareSelection.insert(metric) } else { shareSelection.remove(metric) }
+                        }
+                    ))
+                }
+                Toggle("Seçtiğim özeti paylaşmak istiyorum.", isOn: $shareAccepted)
+                    .disabled(shareSelection.isEmpty)
+                if let text = try? LocalSummaryShare.text(entries: model.entries, window: range,
+                    selected: shareSelection, accepted: shareAccepted) {
+                    ShareLink(item: text) {
+                        Label("Paylaşım ekranını aç", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+    }
+
+    private func resetShare() {
+        shareSelection = []
+        shareAccepted = false
     }
 
     private func display(_ value: Double, unit: String) -> String {
