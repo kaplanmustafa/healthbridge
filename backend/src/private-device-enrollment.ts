@@ -1,0 +1,82 @@
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { randomBytes, createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import type { Database } from './db';
+import { previewMode } from './preview';
+
+export const DEVICE_ENROLLMENT_DDL = `
+CREATE TABLE IF NOT EXISTS hb_device_enrollment (
+  owner_id uuid PRIMARY KEY REFERENCES hb_users(id) ON DELETE CASCADE,
+  code_hash bytea UNIQUE NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hb_pairing_sessions (
+  owner_id uuid PRIMARY KEY REFERENCES hb_users(id) ON DELETE CASCADE,
+  token_hash bytea UNIQUE NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+`;
+function enabled(){
+  if(previewMode())throw new ForbiddenException('Private device enrollment unavailable in preview');
+}
+function digest(value:string){return createHash('sha256').update(value).digest();}
+function secret(){return randomBytes(32).toString('base64url');}
+export async function authorizedPairing<T>(db:Database,auth:unknown,action:(c:PoolClient,g:{owner_id:string})=>Promise<T>):Promise<T>{
+  enabled();
+  if(typeof auth==='string'&&/^Bearer hb_[A-Za-z0-9_-]{43}$/.test(auth))return db.authorized(auth,'manage',action);
+  if(typeof auth!=='string'||!/^Bearer hbp_[A-Za-z0-9_-]{43}$/.test(auth))throw new UnauthorizedException();
+  const hash=digest(auth.slice(7));
+  return db.transaction(async c=>{
+    const initial=await c.query('SELECT owner_id FROM hb_pairing_sessions WHERE token_hash=$1 AND expires_at>clock_timestamp()',[hash]);
+    if(!initial.rowCount)throw new UnauthorizedException();
+    const owner=initial.rows[0].owner_id;
+    await c.query('SELECT id FROM hb_users WHERE id=$1 FOR UPDATE',[owner]);
+    const valid=await c.query('SELECT owner_id FROM hb_pairing_sessions WHERE owner_id=$1 AND token_hash=$2 AND expires_at>clock_timestamp()',[owner,hash]);
+    if(!valid.rowCount)throw new UnauthorizedException();
+    return action(c,{owner_id:owner});
+  });
+}
+export class PrivateDeviceEnrollment {
+  constructor(private readonly db:Database){}
+  async issue(managementAuth:unknown){
+    enabled();
+    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      const code=secret();
+      const r=await c.query(`INSERT INTO hb_device_enrollment(owner_id,code_hash,expires_at)
+        VALUES($1,$2,clock_timestamp()+interval '10 minutes')
+        ON CONFLICT(owner_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,expires_at=EXCLUDED.expires_at
+        RETURNING expires_at`,[g.owner_id,digest(code)]);
+      return {code,expiresAt:r.rows[0].expires_at};
+    });
+  }
+  async redeem(code:unknown){
+    enabled();
+    if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code))throw new BadRequestException('Invalid enrollment code');
+    const hash=digest(code);
+    return this.db.transaction(async c=>{
+      const initial=await c.query('SELECT owner_id FROM hb_device_enrollment WHERE code_hash=$1',[hash]);
+      if(!initial.rowCount)throw new UnauthorizedException();
+      const owner=initial.rows[0].owner_id;
+      await c.query('SELECT id FROM hb_users WHERE id=$1 FOR UPDATE',[owner]);
+      const used=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND expires_at>clock_timestamp()',[owner,hash]);
+      if(used.rowCount!==1)throw new UnauthorizedException();
+      const token='hbp_'+secret();
+      // New session replaces the old one and invalidates its pending pairing.
+      await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[owner]);
+      const r=await c.query(`INSERT INTO hb_pairing_sessions(owner_id,token_hash,expires_at)
+        VALUES($1,$2,clock_timestamp()+interval '15 minutes')
+        ON CONFLICT(owner_id) DO UPDATE SET token_hash=EXCLUDED.token_hash,expires_at=EXCLUDED.expires_at
+        RETURNING expires_at`,[owner,digest(token)]);
+      return {token,scope:'pairing-only',expiresAt:r.rows[0].expires_at};
+    });
+  }
+  async revoke(managementAuth:unknown){
+    enabled();
+    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1',[g.owner_id]);
+      await c.query('DELETE FROM hb_pairing_sessions WHERE owner_id=$1',[g.owner_id]);
+      await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
+      return {revoked:true};
+    });
+  }
+}
