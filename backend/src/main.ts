@@ -28,6 +28,9 @@ export async function createApp() {
   const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:false,abortOnError:false});
   app.disable('x-powered-by');
   let windowStart=Date.now(), requests=0;
+  // Aggregate per-process defense only; distributed edge limits remain a release gate.
+  const privateWindows = new Map<string,{start:number;count:number}>();
+
   app.use((req:Request,res:Response,next:NextFunction)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -36,6 +39,21 @@ export async function createApp() {
       const now=Date.now();
       if(now-windowStart>=60000){windowStart=now;requests=0;}
       if(++requests>120){res.setHeader('Retry-After','60');res.status(429).json({statusCode:429,message:'Too many requests'});return;}
+    }
+    if(!preview && (req.path.startsWith('/v1/private/pairing/') || req.path==='/mcp/private')){
+      const key=req.path==='/mcp/private'?'mcp':'pairing';
+      const limit=key==='mcp'?60:30;
+      const now=Date.now();
+      let bucket=privateWindows.get(key);
+      if(!bucket||now-bucket.start>=60000||now<bucket.start){
+        bucket={start:now,count:0};
+        privateWindows.set(key,bucket);
+      }
+      if(++bucket.count>limit){
+        res.setHeader('Retry-After',String(Math.max(1,Math.ceil((60000-(now-bucket.start))/1000))));
+        res.status(429).json({statusCode:429,message:'Too many requests'});
+        return;
+      }
     }
     next();
   });
