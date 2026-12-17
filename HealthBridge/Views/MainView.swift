@@ -433,6 +433,7 @@ private struct IntegrationScreen: View {
 @MainActor
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
+    @State private var showPairingDemo = false
 
     var body: some View {
         ScrollView {
@@ -455,6 +456,11 @@ private struct PrivacyScreen: View {
                         .font(.caption).foregroundStyle(.secondary)
                     Text("Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Button("Örnek eşleştirme ekranı") { showPairingDemo = true }
+                        .buttonStyle(.bordered)
+                        .sheet(isPresented: $showPairingDemo) {
+                            PairingDemoScreen()
+                        }
                 }
                 .cardStyle()
 
@@ -498,5 +504,43 @@ private extension View {
         self.padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+
+// Local-only UI prototype: never accepts actual enrollment credentials or makes requests.
+private struct PairingDemoScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var sampleCode = ""
+    @State private var checked = false
+    private let fixture = String(repeating: "a", count: 43)
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Sentetik örnek") {
+                    Text("Bu ekran yalnızca yerel test içindir. Gerçek davet kodu girme. Sunucuya istek gönderilmez.")
+                    Button("Örnek kodu oluştur") {
+                        sampleCode = fixture
+                        checked = false
+                    }
+                    Text(sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır")
+                    Button("Örnek kod biçimini doğrula") {
+                        checked = PrivatePairingClient.validSecret(sampleCode)
+                    }
+                    .disabled(sampleCode.isEmpty)
+                    if checked {
+                        Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
+                        Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
+                    }
+                }
+            }
+            .navigationTitle("Eşleştirme önizlemesi")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Kapat") { dismiss() }
+                }
+            }
+        }
     }
 }
