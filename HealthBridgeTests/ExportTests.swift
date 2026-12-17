@@ -90,6 +90,44 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testPrivatePairingLifecycleRejectsStaleResponsesAndExpires() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": "hbp_" + String(repeating: "a", count: 43),
+            "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let receipt = try PrivatePairingClient.validateSession(data, now: now)
+        var state = PrivatePairingSessionState()
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertNil(state.usableToken(now: now))
+        let first = state.start()
+        state.cancel()
+        state.complete(first, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .cancelled)
+        XCTAssertNil(state.usableToken(now: now))
+        let second = state.start()
+        let third = state.start()
+        state.complete(second, receipt: receipt, now: now)
+        state.fail(second)
+        XCTAssertEqual(state.phase, .redeeming)
+        state.complete(third, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .active)
+        XCTAssertEqual(state.usableToken(now: now), receipt.token)
+        XCTAssertNil(state.usableToken(now: now.addingTimeInterval(900)))
+        XCTAssertEqual(state.phase, .expired)
+        let fourth = state.start()
+        state.complete(fourth, receipt: receipt, now: now.addingTimeInterval(900))
+        XCTAssertEqual(state.phase, .failed)
+        XCTAssertNil(state.usableToken(now: now))
+        let fifth = state.start()
+        state.fail(fifth)
+        state.complete(fifth, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .failed)
+    }
+
     func testPrivateSessionReceiptBecomesUnusableWithoutRedemption() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let formatter = ISO8601DateFormatter()
