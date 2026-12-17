@@ -263,6 +263,16 @@ struct PrivatePairingClient {
         let token: String
         let scope: String
         let expiresAt: String
+
+        // Recheck before each future pairing operation, not only on redemption.
+        func isUsable(at now: Date = Date()) -> Bool {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard scope == "pairing-only", token.hasPrefix("hbp_"),
+                  PrivatePairingClient.validSecret(String(token.dropFirst(4))),
+                  let expiry = formatter.date(from: expiresAt) else { return false }
+            return expiry > now && expiry.timeIntervalSince(now) <= 910
+        }
     }
     struct Confirmation: Encodable {
         let id: String
@@ -321,12 +331,7 @@ struct PrivatePairingClient {
 
     static func validateSession(_ data: Data, now: Date = Date()) throws -> SessionReceipt {
         let receipt = try JSONDecoder().decode(SessionReceipt.self, from: data)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard receipt.scope == "pairing-only", receipt.token.hasPrefix("hbp_"),
-              validSecret(String(receipt.token.dropFirst(4))),
-              let expiry = formatter.date(from: receipt.expiresAt),
-              expiry > now, expiry.timeIntervalSince(now) <= 910 else {
+        guard receipt.isUsable(at: now) else {
             throw PrivatePairingClientError.invalidReceipt
         }
         return receipt
