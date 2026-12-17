@@ -90,6 +90,22 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testPrivateSessionReceiptBecomesUnusableWithoutRedemption() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": "hbp_" + String(repeating: "a", count: 43),
+            "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let session = try PrivatePairingClient.validateSession(data, now: now)
+        XCTAssertTrue(session.isUsable(at: now))
+        XCTAssertTrue(session.isUsable(at: now.addingTimeInterval(899)))
+        XCTAssertFalse(session.isUsable(at: now.addingTimeInterval(900)))
+        XCTAssertFalse(session.isUsable(at: now.addingTimeInterval(901)))
+    }
+
     func testPrivateEnrollmentSessionExpiryBoundaries() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let formatter = ISO8601DateFormatter()
