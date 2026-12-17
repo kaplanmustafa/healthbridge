@@ -263,6 +263,16 @@ struct PrivatePairingClient {
         let token: String
         let scope: String
         let expiresAt: String
+
+        // Recheck before each future pairing operation, not only on redemption.
+        func isUsable(at now: Date = Date()) -> Bool {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard scope == "pairing-only", token.hasPrefix("hbp_"),
+                  PrivatePairingClient.validSecret(String(token.dropFirst(4))),
+                  let expiry = formatter.date(from: expiresAt) else { return false }
+            return expiry > now && expiry.timeIntervalSince(now) <= 910
+        }
     }
     struct Confirmation: Encodable {
         let id: String
@@ -321,12 +331,7 @@ struct PrivatePairingClient {
 
     static func validateSession(_ data: Data, now: Date = Date()) throws -> SessionReceipt {
         let receipt = try JSONDecoder().decode(SessionReceipt.self, from: data)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard receipt.scope == "pairing-only", receipt.token.hasPrefix("hbp_"),
-              validSecret(String(receipt.token.dropFirst(4))),
-              let expiry = formatter.date(from: receipt.expiresAt),
-              expiry > now, expiry.timeIntervalSince(now) <= 910 else {
+        guard receipt.isUsable(at: now) else {
             throw PrivatePairingClientError.invalidReceipt
         }
         return receipt
@@ -369,5 +374,60 @@ struct PrivatePairingClient {
         guard try JSONDecoder().decode(Receipt.self, from: data).revoked == true else {
             throw PrivatePairingClientError.invalidReceipt
         }
+    }
+}
+
+
+// In-memory lifecycle only. No network, persistence, or implicit grant.
+struct PrivatePairingSessionState {
+    enum Phase: Equatable {
+        case idle, redeeming, active, expired, cancelled, failed
+    }
+
+    private(set) var phase: Phase = .idle
+    private var attempt: UUID?
+    private var receipt: PrivatePairingClient.SessionReceipt?
+
+    mutating func start() -> UUID {
+        receipt = nil
+        let id = UUID()
+        attempt = id
+        phase = .redeeming
+        return id
+    }
+
+    mutating func complete(_ id: UUID, receipt candidate: PrivatePairingClient.SessionReceipt,
+                           now: Date = Date()) {
+        guard phase == .redeeming, attempt == id else { return }
+        attempt = nil
+        guard candidate.isUsable(at: now) else {
+            phase = .failed
+            return
+        }
+        receipt = candidate
+        phase = .active
+    }
+
+    mutating func fail(_ id: UUID) {
+        guard phase == .redeeming, attempt == id else { return }
+        attempt = nil
+        receipt = nil
+        phase = .failed
+    }
+
+    mutating func usableToken(now: Date = Date()) -> String? {
+        guard phase == .active else { return nil }
+        guard let receipt, receipt.isUsable(at: now) else {
+            self.receipt = nil
+            phase = .expired
+            return nil
+        }
+        return receipt.token
+    }
+
+    mutating func cancel() {
+        attempt = nil
+        receipt = nil
+        phase = .cancelled
     }
 }

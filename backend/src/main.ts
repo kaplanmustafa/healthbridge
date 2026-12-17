@@ -10,6 +10,7 @@ import { PreviewMcpController } from './mcp-preview';
 import { installAuthPreview } from './mcp-auth-preview';
 import { PrivatePairingApi } from './private-pairing-api';
 import { PrivateSummaryMcpController } from './private-summary-mcp';
+import { createPrivateLimiter } from './private-rate-limit';
 
 @Module({controllers:[Api,PreviewMcpController,PrivatePairingApi,PrivateSummaryMcpController],providers:[Database]})
 class AppModule {}
@@ -28,6 +29,9 @@ export async function createApp() {
   const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:false,abortOnError:false});
   app.disable('x-powered-by');
   let windowStart=Date.now(), requests=0;
+  // Aggregate per-process defense only; distributed edge limits remain a release gate.
+  const privateLimiter=createPrivateLimiter();
+
   app.use((req:Request,res:Response,next:NextFunction)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -36,6 +40,12 @@ export async function createApp() {
       const now=Date.now();
       if(now-windowStart>=60000){windowStart=now;requests=0;}
       if(++requests>120){res.setHeader('Retry-After','60');res.status(429).json({statusCode:429,message:'Too many requests'});return;}
+    }
+    const retryAfter=preview?undefined:privateLimiter(req.path);
+    if(retryAfter!==undefined){
+      res.setHeader('Retry-After',String(retryAfter));
+      res.status(429).json({statusCode:429,message:'Too many requests'});
+      return;
     }
     next();
   });

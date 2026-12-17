@@ -43,3 +43,23 @@ The separate /mcp/private endpoint and its protected resource metadata are off b
 ## Device enrollment (opt-in, not deployed)
 
 A trusted owner-management session can issue a one-time random 256-bit invitation via POST /v1/private/pairing/enrollment/issue. The native device exchanges the invitation via POST /v1/private/pairing/enrollment/redeem, with no other bearer. Only the SHA-256 hash is stored. Invitations expire in ten minutes. The resulting hbp_ credential expires in 15 minutes and is accepted solely by pairing begin/confirm/cancel/revoke operations; it cannot read/upload records, manage tokens, issue invitations or erase records. A new redemption rotates the prior session and cancels pending pairing; an administrator can revoke device enrollment via POST /v1/private/pairing/enrollment/revoke. Data erasure invalidates outstanding invitations and device sessions as well as read grants. Device session revocation does not retract an already granted MCP consent; revoke that separately. This is a short-lived bearer session, not hardware-backed device attestation. The iOS client still needs enrollment integration and a trusted UI for invitation/proof handoff. Never transmit invitations, proofs or tokens through chat, URLs or logs. Before live activation, review secure enrollment, rate limits, retention, TLS and actual hosting/privacy terms. No real data or production service is enabled.
+
+
+## Private deployment preflight (planning only)
+
+All items below are release blockers until evidence is recorded. Do not enable either private feature flag or provision paid resources as part of this checklist.
+
+| Gate | Required evidence |
+| --- | --- |
+| Hosting isolation | Separate private service, database, issuer, client and credentials; preview remains synthetic |
+| Privacy review | Reviewed HealthKit and recipient terms, applicable law, processing locations, retention and deletion policy |
+| Transport and storage | TLS, least-privilege database role, encryption and tested backup/restore |
+| Enrollment | Trusted owner UI, one-time invitation delivery and proof exchange outside chat |
+| Authorization | Pinned issuer/resource/client, grant checks, scope and expiry, independent revocation |
+| Abuse controls | Route-specific rate limits, generic errors and redacted logs |
+| Device verification | Synthetic physical iPhone tests, cancellation, backgrounding, expiration and consent changes |
+| Release | Explicit approval, successful CI and documented rollback; actual data remains prohibited until all gates pass |
+
+Rollback planning: disable private MCP and pairing access, revoke affected grants and device sessions through the trusted management path, verify denied reads, and investigate without exporting health payloads or credentials. Disabling an endpoint alone does not erase stored data or retract previously transferred information.
+
+The local SwiftUI pairing preview uses only generated fictional credentials and does not implement trusted enrollment or production consent. A successful preview or CI run is not evidence of production readiness.

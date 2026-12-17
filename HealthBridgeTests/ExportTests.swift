@@ -76,6 +76,128 @@ final class ExportTests: XCTestCase {
         XCTAssertFalse(PrivatePairingClient.validSecret(proof + "\n"))
     }
 
+    func testPrivateEnrollmentSecretFormatBoundaries() {
+        for valid in [String(repeating: "a", count: 43), String(repeating: "Z", count: 43),
+                      String(repeating: "0", count: 41) + "-_"] {
+            XCTAssertTrue(PrivatePairingClient.validSecret(valid))
+        }
+        for invalid in ["", String(repeating: "a", count: 42), String(repeating: "a", count: 44),
+                        String(repeating: "a", count: 42) + "=",
+                        String(repeating: "a", count: 42) + "/",
+                        String(repeating: "a", count: 42) + " ",
+                        String(repeating: "a", count: 41) + "é"] {
+            XCTAssertFalse(PrivatePairingClient.validSecret(invalid))
+        }
+    }
+
+    func testPrivatePairingLifecycleRejectsStaleResponsesAndExpires() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": "hbp_" + String(repeating: "a", count: 43),
+            "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let receipt = try PrivatePairingClient.validateSession(data, now: now)
+        var state = PrivatePairingSessionState()
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertNil(state.usableToken(now: now))
+        let first = state.start()
+        state.cancel()
+        state.complete(first, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .cancelled)
+        XCTAssertNil(state.usableToken(now: now))
+        let second = state.start()
+        let third = state.start()
+        state.complete(second, receipt: receipt, now: now)
+        state.fail(second)
+        XCTAssertEqual(state.phase, .redeeming)
+        state.complete(third, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .active)
+        XCTAssertEqual(state.usableToken(now: now), receipt.token)
+        XCTAssertNil(state.usableToken(now: now.addingTimeInterval(900)))
+        XCTAssertEqual(state.phase, .expired)
+        let fourth = state.start()
+        state.complete(fourth, receipt: receipt, now: now.addingTimeInterval(900))
+        XCTAssertEqual(state.phase, .failed)
+        XCTAssertNil(state.usableToken(now: now))
+        let fifth = state.start()
+        state.fail(fifth)
+        state.complete(fifth, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .failed)
+    }
+
+    func testPrivatePairingStateRejectsStaleResponsesAndExpires() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let token = "hbp_" + String(repeating: "a", count: 43)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": token, "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let receipt = try PrivatePairingClient.validateSession(data, now: now)
+        var state = PrivatePairingSessionState()
+        XCTAssertEqual(state.phase, .idle)
+        let first = state.start()
+        state.cancel()
+        state.complete(first, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .cancelled)
+        XCTAssertNil(state.usableToken(now: now))
+        let second = state.start()
+        let third = state.start()
+        state.complete(second, receipt: receipt, now: now)
+        state.fail(second)
+        XCTAssertEqual(state.phase, .redeeming)
+        state.complete(third, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .active)
+        XCTAssertEqual(state.usableToken(now: now.addingTimeInterval(899)), token)
+        XCTAssertNil(state.usableToken(now: now.addingTimeInterval(900)))
+        XCTAssertEqual(state.phase, .expired)
+        XCTAssertNil(state.usableToken(now: now))
+        let fourth = state.start()
+        state.fail(fourth)
+        XCTAssertEqual(state.phase, .failed)
+        state.complete(fourth, receipt: receipt, now: now)
+        XCTAssertNil(state.usableToken(now: now))
+        let fifth = state.start()
+        state.complete(fifth, receipt: receipt, now: now.addingTimeInterval(900))
+        XCTAssertEqual(state.phase, .failed)
+    }
+
+    func testPrivateSessionReceiptBecomesUnusableWithoutRedemption() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": "hbp_" + String(repeating: "a", count: 43),
+            "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let session = try PrivatePairingClient.validateSession(data, now: now)
+        XCTAssertTrue(session.isUsable(at: now))
+        XCTAssertTrue(session.isUsable(at: now.addingTimeInterval(899)))
+        XCTAssertFalse(session.isUsable(at: now.addingTimeInterval(900)))
+        XCTAssertFalse(session.isUsable(at: now.addingTimeInterval(901)))
+    }
+
+    func testPrivateEnrollmentSessionExpiryBoundaries() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let token = "hbp_" + String(repeating: "a", count: 43)
+        func receipt(_ seconds: Double) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["token": token, "scope": "pairing-only",
+                "expiresAt": formatter.string(from: now.addingTimeInterval(seconds))])
+        }
+        XCTAssertNoThrow(try PrivatePairingClient.validateSession(receipt(1), now: now))
+        XCTAssertNoThrow(try PrivatePairingClient.validateSession(receipt(910), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(911), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(-1), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(1), now: now.addingTimeInterval(1)))
+    }
+
     func testPrivateEnrollmentRequestAndSessionValidation() throws {
         let origin = try PrivatePairingClient.validOrigin("https://private.example.org")
         let code = String(repeating: "a", count: 43)

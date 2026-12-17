@@ -433,6 +433,7 @@ private struct IntegrationScreen: View {
 @MainActor
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
+    @State private var showPairingDemo = false
 
     var body: some View {
         ScrollView {
@@ -442,6 +443,24 @@ private struct PrivacyScreen: View {
                     Text("Gizlilik önce gelir.").font(.title2.bold())
                     Text("HealthBridge Apple Sağlık'taki verileri değiştirmez, reklam veya analiz amaçlı kullanmaz; hesabı, takipçiyi ya da kendi sunucusunu gerektirmez.")
                         .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("ChatGPT bağlantısı", icon: "link")
+                    Label("Henüz kullanıma açık değil", systemImage: "lock")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Güvenli cihaz eşleştirmesi ve özel sunucu doğrulaması tamamlanmadan bağlantı kurulamaz.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text("Planlanan salt okunur erişim: adım, kilo ve uyku özetleri. İzin en fazla 30 gün geçerli olacak ve iptal edilebilecek.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Örnek eşleştirme ekranı") { showPairingDemo = true }
+                        .buttonStyle(.bordered)
+                        .sheet(isPresented: $showPairingDemo) {
+                            PairingDemoScreen()
+                        }
                 }
                 .cardStyle()
 
@@ -485,5 +504,126 @@ private extension View {
         self.padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+
+// Local-only UI prototype: never accepts actual enrollment credentials or makes requests.
+private struct PairingDemoScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var sampleCode = ""
+    @State private var session = PrivatePairingSessionState()
+    @State private var expiry: Date?
+
+    private func clearSession() {
+        session.cancel()
+        expiry = nil
+        sampleCode = ""
+        checked = false
+        resetConsent()
+    }
+
+    private func startSampleSession() {
+        let now = Date()
+        let end = now.addingTimeInterval(900)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let id = session.start()
+        let receipt = PrivatePairingClient.SessionReceipt(
+            token: "hbp_" + fixture, scope: "pairing-only", expiresAt: formatter.string(from: end))
+        session.complete(id, receipt: receipt, now: now)
+        expiry = session.phase == .active ? end : nil
+    }
+    @State private var checked = false
+    @State private var steps = false
+    @State private var weight = false
+    @State private var sleep = false
+    @State private var accepted = false
+    @State private var simulated = false
+    @Environment(\.scenePhase) private var scenePhase
+    private var hasSelection: Bool { steps || weight || sleep }
+
+    private func resetConsent() {
+        steps = false
+        weight = false
+        sleep = false
+        accepted = false
+        simulated = false
+    }
+
+    private let fixture = String(repeating: "a", count: 43)
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Sentetik örnek") {
+                    Text("Bu ekran yalnızca yerel test içindir. Gerçek davet kodu girme. Sunucuya istek gönderilmez.")
+                    Button("Örnek kodu oluştur") {
+                        clearSession()
+                        sampleCode = fixture
+                    }
+                    Text(checked ? "Örnek kod doğrulandı" : (sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır"))
+                    Button("Örnek kod biçimini doğrula") {
+                        checked = PrivatePairingClient.validSecret(sampleCode)
+                        if checked {
+                            resetConsent()
+                            startSampleSession()
+                            sampleCode = ""
+                            if session.phase != .active { clearSession() }
+                        }
+                    }
+                    .disabled(sampleCode.isEmpty || checked)
+                    if checked {
+                        Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
+                        Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
+                    }
+                }
+                if checked, session.phase == .active, let expiry {
+                    Section("Örnek paylaşım izni") {
+                        Text(expiry, style: .timer)
+                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() }
+                        Toggle("Adım", isOn: $steps)
+                        Toggle("Kilo", isOn: $weight)
+                        Toggle("Uyku", isOn: $sleep)
+                        Text("Salt okunur özet erişimi; örnek izin süresi 30 gün.")
+                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: $accepted)
+                        Button("Örnek onayı tamamla") {
+                            guard hasSelection, accepted, !simulated else { return }
+                            guard session.usableToken() != nil else { clearSession(); return }
+                            simulated = true
+                        }
+                            .disabled(!hasSelection || !accepted || simulated)
+                        if simulated {
+                            Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
+                        }
+                        Button("Örnek izni sıfırla", role: .destructive) { resetConsent() }
+                    }
+                }
+            }
+            .onChange(of: steps) { _, _ in accepted = false; simulated = false }
+            .onChange(of: weight) { _, _ in accepted = false; simulated = false }
+            .onChange(of: sleep) { _, _ in accepted = false; simulated = false }
+            .onChange(of: accepted) { _, value in if !value { simulated = false } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    clearSession()
+                }
+            }
+            .task(id: expiry) {
+                guard let expiry else { return }
+                do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) }
+                catch { return }
+                guard !Task.isCancelled, self.expiry == expiry else { return }
+                _ = session.usableToken()
+                clearSession()
+            }
+            .onDisappear { clearSession() }
+            .navigationTitle("Eşleştirme önizlemesi")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Kapat") { dismiss() }
+                }
+            }
+        }
     }
 }
