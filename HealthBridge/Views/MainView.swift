@@ -513,6 +513,22 @@ private struct PairingDemoScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sampleCode = ""
     @State private var checked = false
+    @State private var steps = false
+    @State private var weight = false
+    @State private var sleep = false
+    @State private var accepted = false
+    @State private var simulated = false
+    @Environment(\.scenePhase) private var scenePhase
+    private var hasSelection: Bool { steps || weight || sleep }
+
+    private func resetConsent() {
+        steps = false
+        weight = false
+        sleep = false
+        accepted = false
+        simulated = false
+    }
+
     private let fixture = String(repeating: "a", count: 43)
 
     var body: some View {
@@ -523,6 +539,7 @@ private struct PairingDemoScreen: View {
                     Button("Örnek kodu oluştur") {
                         sampleCode = fixture
                         checked = false
+                        resetConsent()
                     }
                     Text(sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır")
                     Button("Örnek kod biçimini doğrula") {
@@ -533,6 +550,32 @@ private struct PairingDemoScreen: View {
                         Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
                         Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
                     }
+                }
+                if checked {
+                    Section("Örnek paylaşım izni") {
+                        Toggle("Adım", isOn: $steps)
+                        Toggle("Kilo", isOn: $weight)
+                        Toggle("Uyku", isOn: $sleep)
+                        Text("Salt okunur özet erişimi; örnek izin süresi 30 gün.")
+                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: $accepted)
+                        Button("Örnek onayı tamamla") { simulated = true }
+                            .disabled(!hasSelection || !accepted || simulated)
+                        if simulated {
+                            Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
+                        }
+                        Button("Örnek izni sıfırla", role: .destructive) { resetConsent() }
+                    }
+                }
+            }
+            .onChange(of: steps) { _, _ in accepted = false; simulated = false }
+            .onChange(of: weight) { _, _ in accepted = false; simulated = false }
+            .onChange(of: sleep) { _, _ in accepted = false; simulated = false }
+            .onChange(of: accepted) { _, value in if !value { simulated = false } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    sampleCode = ""
+                    checked = false
+                    resetConsent()
                 }
             }
             .navigationTitle("Eşleştirme önizlemesi")
