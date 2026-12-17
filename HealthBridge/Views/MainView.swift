@@ -567,7 +567,7 @@ private struct PairingDemoScreen: View {
                         checked = PrivatePairingClient.validSecret(sampleCode)
                         if checked { startSampleSession() }
                     }
-                    .disabled(sampleCode.isEmpty)
+                    .disabled(sampleCode.isEmpty || checked)
                     if checked {
                         Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
                         Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
@@ -576,7 +576,7 @@ private struct PairingDemoScreen: View {
                 if checked, session.phase == .active, let expiry {
                     Section("Örnek paylaşım izni") {
                         Text(expiry, style: .timer)
-                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() } {
+                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() }
                         Toggle("Adım", isOn: $steps)
                         Toggle("Kilo", isOn: $weight)
                         Toggle("Uyku", isOn: $sleep)
