@@ -376,3 +376,58 @@ struct PrivatePairingClient {
         }
     }
 }
+
+
+// In-memory lifecycle only. No network, persistence, or implicit grant.
+struct PrivatePairingSessionState {
+    enum Phase: Equatable {
+        case idle, redeeming, active, expired, cancelled, failed
+    }
+
+    private(set) var phase: Phase = .idle
+    private var attempt: UUID?
+    private var receipt: PrivatePairingClient.SessionReceipt?
+
+    mutating func start() -> UUID {
+        receipt = nil
+        let id = UUID()
+        attempt = id
+        phase = .redeeming
+        return id
+    }
+
+    mutating func complete(_ id: UUID, receipt candidate: PrivatePairingClient.SessionReceipt,
+                           now: Date = Date()) {
+        guard phase == .redeeming, attempt == id else { return }
+        attempt = nil
+        guard candidate.isUsable(at: now) else {
+            phase = .failed
+            return
+        }
+        receipt = candidate
+        phase = .active
+    }
+
+    mutating func fail(_ id: UUID) {
+        guard phase == .redeeming, attempt == id else { return }
+        attempt = nil
+        receipt = nil
+        phase = .failed
+    }
+
+    mutating func usableToken(now: Date = Date()) -> String? {
+        guard phase == .active else { return nil }
+        guard let receipt, receipt.isUsable(at: now) else {
+            self.receipt = nil
+            phase = .expired
+            return nil
+        }
+        return receipt.token
+    }
+
+    mutating func cancel() {
+        attempt = nil
+        receipt = nil
+        phase = .cancelled
+    }
+}
