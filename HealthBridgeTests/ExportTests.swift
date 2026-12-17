@@ -128,6 +128,44 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(state.phase, .failed)
     }
 
+    func testPrivatePairingStateRejectsStaleResponsesAndExpires() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let token = "hbp_" + String(repeating: "a", count: 43)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "token": token, "scope": "pairing-only",
+            "expiresAt": formatter.string(from: now.addingTimeInterval(900))
+        ])
+        let receipt = try PrivatePairingClient.validateSession(data, now: now)
+        var state = PrivatePairingSessionState()
+        XCTAssertEqual(state.phase, .idle)
+        let first = state.start()
+        state.cancel()
+        state.complete(first, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .cancelled)
+        XCTAssertNil(state.usableToken(now: now))
+        let second = state.start()
+        let third = state.start()
+        state.complete(second, receipt: receipt, now: now)
+        state.fail(second)
+        XCTAssertEqual(state.phase, .redeeming)
+        state.complete(third, receipt: receipt, now: now)
+        XCTAssertEqual(state.phase, .active)
+        XCTAssertEqual(state.usableToken(now: now.addingTimeInterval(899)), token)
+        XCTAssertNil(state.usableToken(now: now.addingTimeInterval(900)))
+        XCTAssertEqual(state.phase, .expired)
+        XCTAssertNil(state.usableToken(now: now))
+        let fourth = state.start()
+        state.fail(fourth)
+        XCTAssertEqual(state.phase, .failed)
+        state.complete(fourth, receipt: receipt, now: now)
+        XCTAssertNil(state.usableToken(now: now))
+        let fifth = state.start()
+        state.complete(fifth, receipt: receipt, now: now.addingTimeInterval(900))
+        XCTAssertEqual(state.phase, .failed)
+    }
+
     func testPrivateSessionReceiptBecomesUnusableWithoutRedemption() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let formatter = ISO8601DateFormatter()
