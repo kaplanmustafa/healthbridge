@@ -562,10 +562,15 @@ private struct PairingDemoScreen: View {
                         clearSession()
                         sampleCode = fixture
                     }
-                    Text(sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır")
+                    Text(checked ? "Örnek kod doğrulandı" : (sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır"))
                     Button("Örnek kod biçimini doğrula") {
                         checked = PrivatePairingClient.validSecret(sampleCode)
-                        if checked { startSampleSession() }
+                        if checked {
+                            resetConsent()
+                            startSampleSession()
+                            sampleCode = ""
+                            if session.phase != .active { clearSession() }
+                        }
                     }
                     .disabled(sampleCode.isEmpty || checked)
                     if checked {
@@ -583,6 +588,7 @@ private struct PairingDemoScreen: View {
                         Text("Salt okunur özet erişimi; örnek izin süresi 30 gün.")
                         Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: $accepted)
                         Button("Örnek onayı tamamla") {
+                            guard hasSelection, accepted, !simulated else { return }
                             guard session.usableToken() != nil else { clearSession(); return }
                             simulated = true
                         }
@@ -607,7 +613,7 @@ private struct PairingDemoScreen: View {
                 guard let expiry else { return }
                 do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) }
                 catch { return }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.expiry == expiry else { return }
                 _ = session.usableToken()
                 clearSession()
             }
