@@ -10,6 +10,7 @@ import { PreviewMcpController } from './mcp-preview';
 import { installAuthPreview } from './mcp-auth-preview';
 import { PrivatePairingApi } from './private-pairing-api';
 import { PrivateSummaryMcpController } from './private-summary-mcp';
+import { createPrivateLimiter } from './private-rate-limit';
 
 @Module({controllers:[Api,PreviewMcpController,PrivatePairingApi,PrivateSummaryMcpController],providers:[Database]})
 class AppModule {}
@@ -29,7 +30,7 @@ export async function createApp() {
   app.disable('x-powered-by');
   let windowStart=Date.now(), requests=0;
   // Aggregate per-process defense only; distributed edge limits remain a release gate.
-  const privateWindows = new Map<string,{start:number;count:number}>();
+  const privateLimiter=createPrivateLimiter();
 
   app.use((req:Request,res:Response,next:NextFunction)=>{
     res.setHeader('Cache-Control','no-store');
@@ -40,20 +41,11 @@ export async function createApp() {
       if(now-windowStart>=60000){windowStart=now;requests=0;}
       if(++requests>120){res.setHeader('Retry-After','60');res.status(429).json({statusCode:429,message:'Too many requests'});return;}
     }
-    if(!preview && (req.path.startsWith('/v1/private/pairing/') || req.path==='/mcp/private')){
-      const key=req.path==='/mcp/private'?'mcp':'pairing';
-      const limit=key==='mcp'?60:30;
-      const now=Date.now();
-      let bucket=privateWindows.get(key);
-      if(!bucket||now-bucket.start>=60000||now<bucket.start){
-        bucket={start:now,count:0};
-        privateWindows.set(key,bucket);
-      }
-      if(++bucket.count>limit){
-        res.setHeader('Retry-After',String(Math.max(1,Math.ceil((60000-(now-bucket.start))/1000))));
-        res.status(429).json({statusCode:429,message:'Too many requests'});
-        return;
-      }
+    const retryAfter=preview?undefined:privateLimiter(req.path);
+    if(retryAfter!==undefined){
+      res.setHeader('Retry-After',String(retryAfter));
+      res.status(429).json({statusCode:429,message:'Too many requests'});
+      return;
     }
     next();
   });
