@@ -446,6 +446,19 @@ private struct PrivacyScreen: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("ChatGPT bağlantısı", icon: "link")
+                    Label("Henüz kullanıma açık değil", systemImage: "lock")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Güvenli cihaz eşleştirmesi ve özel sunucu doğrulaması tamamlanmadan bağlantı kurulamaz.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text("Planlanan salt okunur erişim: adım, kilo ve uyku özetleri. İzin en fazla 30 gün geçerli olacak ve iptal edilebilecek.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Veri ve izin yönetimi", icon: "checkmark.shield")
                     Text("Okuma izinleri Apple Sağlık > profil > Uygulamalar bölümünden değiştirilebilir. HealthKit, reddedilen okuma izinlerini uygulamaya açıklamaz.")
                         .font(.subheadline).foregroundStyle(.secondary)
