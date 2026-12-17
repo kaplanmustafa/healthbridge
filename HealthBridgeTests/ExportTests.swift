@@ -76,6 +76,36 @@ final class ExportTests: XCTestCase {
         XCTAssertFalse(PrivatePairingClient.validSecret(proof + "\n"))
     }
 
+    func testPrivateEnrollmentSecretFormatBoundaries() {
+        for valid in [String(repeating: "a", count: 43), String(repeating: "Z", count: 43),
+                      String(repeating: "0", count: 41) + "-_"] {
+            XCTAssertTrue(PrivatePairingClient.validSecret(valid))
+        }
+        for invalid in ["", String(repeating: "a", count: 42), String(repeating: "a", count: 44),
+                        String(repeating: "a", count: 42) + "=",
+                        String(repeating: "a", count: 42) + "/",
+                        String(repeating: "a", count: 42) + " ",
+                        String(repeating: "a", count: 41) + "é"] {
+            XCTAssertFalse(PrivatePairingClient.validSecret(invalid))
+        }
+    }
+
+    func testPrivateEnrollmentSessionExpiryBoundaries() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let token = "hbp_" + String(repeating: "a", count: 43)
+        func receipt(_ seconds: Double) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["token": token, "scope": "pairing-only",
+                "expiresAt": formatter.string(from: now.addingTimeInterval(seconds))])
+        }
+        XCTAssertNoThrow(try PrivatePairingClient.validateSession(receipt(1), now: now))
+        XCTAssertNoThrow(try PrivatePairingClient.validateSession(receipt(910), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(911), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(-1), now: now))
+        XCTAssertThrowsError(try PrivatePairingClient.validateSession(receipt(1), now: now.addingTimeInterval(1)))
+    }
+
     func testPrivateEnrollmentRequestAndSessionValidation() throws {
         let origin = try PrivatePairingClient.validOrigin("https://private.example.org")
         let code = String(repeating: "a", count: 43)
