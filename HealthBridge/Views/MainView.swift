@@ -512,6 +512,28 @@ private extension View {
 private struct PairingDemoScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sampleCode = ""
+    @State private var session = PrivatePairingSessionState()
+    @State private var expiry: Date?
+
+    private func clearSession() {
+        session.cancel()
+        expiry = nil
+        sampleCode = ""
+        checked = false
+        resetConsent()
+    }
+
+    private func startSampleSession() {
+        let now = Date()
+        let end = now.addingTimeInterval(900)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let id = session.start()
+        let receipt = PrivatePairingClient.SessionReceipt(
+            token: "hbp_" + fixture, scope: "pairing-only", expiresAt: formatter.string(from: end))
+        session.complete(id, receipt: receipt, now: now)
+        expiry = session.phase == .active ? end : nil
+    }
     @State private var checked = false
     @State private var steps = false
     @State private var weight = false
@@ -537,13 +559,13 @@ private struct PairingDemoScreen: View {
                 Section("Sentetik örnek") {
                     Text("Bu ekran yalnızca yerel test içindir. Gerçek davet kodu girme. Sunucuya istek gönderilmez.")
                     Button("Örnek kodu oluştur") {
+                        clearSession()
                         sampleCode = fixture
-                        checked = false
-                        resetConsent()
                     }
                     Text(sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır")
                     Button("Örnek kod biçimini doğrula") {
                         checked = PrivatePairingClient.validSecret(sampleCode)
+                        if checked { startSampleSession() }
                     }
                     .disabled(sampleCode.isEmpty)
                     if checked {
@@ -551,14 +573,19 @@ private struct PairingDemoScreen: View {
                         Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
                     }
                 }
-                if checked {
+                if checked, session.phase == .active, let expiry {
                     Section("Örnek paylaşım izni") {
+                        Text(expiry, style: .timer)
+                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() } {
                         Toggle("Adım", isOn: $steps)
                         Toggle("Kilo", isOn: $weight)
                         Toggle("Uyku", isOn: $sleep)
                         Text("Salt okunur özet erişimi; örnek izin süresi 30 gün.")
                         Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: $accepted)
-                        Button("Örnek onayı tamamla") { simulated = true }
+                        Button("Örnek onayı tamamla") {
+                            guard session.usableToken() != nil else { clearSession(); return }
+                            simulated = true
+                        }
                             .disabled(!hasSelection || !accepted || simulated)
                         if simulated {
                             Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
@@ -573,11 +600,18 @@ private struct PairingDemoScreen: View {
             .onChange(of: accepted) { _, value in if !value { simulated = false } }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
-                    sampleCode = ""
-                    checked = false
-                    resetConsent()
+                    clearSession()
                 }
             }
+            .task(id: expiry) {
+                guard let expiry else { return }
+                do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) }
+                catch { return }
+                guard !Task.isCancelled else { return }
+                _ = session.usableToken()
+                clearSession()
+            }
+            .onDisappear { clearSession() }
             .navigationTitle("Eşleştirme önizlemesi")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
