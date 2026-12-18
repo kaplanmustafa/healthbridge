@@ -40,6 +40,73 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testPrivateConsentDraftRequiresFreshApprovalForScopeChanges() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        var draft = PrivateReadConsentDraft()
+        draft.setAccepted(true)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setMetric(.steps, enabled: true)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        XCTAssertTrue(draft.canConfirm)
+
+        draft.setMetric(.weight, enabled: true)
+        XCTAssertFalse(draft.accepted)
+        XCTAssertThrowsError(try draft.confirm(now: now))
+        draft.setAccepted(true)
+        draft.setRangeDays(14)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        draft.setExpiryDays(30)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        draft.setMetric(.steps, enabled: false)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        try draft.confirm(now: now)
+        XCTAssertEqual(draft.confirmedRequest?.metrics, ["weight"])
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        XCTAssertThrowsError(try draft.confirm(now: now.addingTimeInterval(60)))
+
+        draft.setRangeDays(7)
+        XCTAssertNil(draft.confirmedRequest)
+        XCTAssertFalse(draft.canConfirm)
+        draft.setAccepted(true)
+        draft.setRangeDays(31)
+        draft.setAccepted(true)
+        XCTAssertFalse(draft.canConfirm)
+        XCTAssertThrowsError(try draft.confirm(now: now))
+    }
+
+    func testPrivateConsentDraftFreezesRequestedWindowAndExpiry() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        var draft = PrivateReadConsentDraft()
+        draft.setMetric(.sleep, enabled: true)
+        draft.setRangeDays(1)
+        draft.setExpiryDays(30)
+        draft.setAccepted(true)
+        try draft.confirm(now: now)
+        let request = try XCTUnwrap(draft.confirmedRequest)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        XCTAssertEqual(formatter.date(from: request.from), now.addingTimeInterval(-86400))
+        XCTAssertEqual(formatter.date(from: request.to), now)
+        XCTAssertEqual(formatter.date(from: request.expiresAt), now.addingTimeInterval(30 * 86400))
+        XCTAssertThrowsError(try draft.confirm(now: now.addingTimeInterval(1)))
+        XCTAssertEqual(draft.confirmedRequest?.to, request.to)
+        draft.setMetric(.sleep, enabled: false)
+        XCTAssertNil(draft.confirmedRequest)
+        XCTAssertFalse(draft.hasValidScope)
+        draft.setAccepted(true)
+        XCTAssertFalse(draft.accepted)
+        draft = PrivateReadConsentDraft()
+        XCTAssertTrue(draft.metrics.isEmpty)
+        XCTAssertNil(draft.confirmedRequest)
+        XCTAssertEqual(draft.rangeDays, 7)
+        XCTAssertEqual(draft.expiryDays, 7)
+    }
+
     func testPrivatePairingTransportUsesOnlyApprovedOrigin() throws {
         XCTAssertThrowsError(try PrivatePairingClient())
         for origin in ["http://private.example.org", CloudPreviewClient.origin,

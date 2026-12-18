@@ -535,20 +535,13 @@ private struct PairingDemoScreen: View {
         expiry = session.phase == .active ? end : nil
     }
     @State private var checked = false
-    @State private var steps = false
-    @State private var weight = false
-    @State private var sleep = false
-    @State private var accepted = false
-    @State private var simulated = false
+    @State private var consent = PrivateReadConsentDraft()
+    @State private var consentError = false
     @Environment(\.scenePhase) private var scenePhase
-    private var hasSelection: Bool { steps || weight || sleep }
 
     private func resetConsent() {
-        steps = false
-        weight = false
-        sleep = false
-        accepted = false
-        simulated = false
+        consent = PrivateReadConsentDraft()
+        consentError = false
     }
 
     private let fixture = String(repeating: "a", count: 43)
@@ -582,28 +575,57 @@ private struct PairingDemoScreen: View {
                     Section("Örnek paylaşım izni") {
                         Text(expiry, style: .timer)
                         Button("Örnek oturumu iptal et", role: .destructive) { clearSession() }
-                        Toggle("Adım", isOn: $steps)
-                        Toggle("Kilo", isOn: $weight)
-                        Toggle("Uyku", isOn: $sleep)
-                        Text("Salt okunur özet erişimi; örnek izin süresi 30 gün.")
-                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: $accepted)
-                        Button("Örnek onayı tamamla") {
-                            guard hasSelection, accepted, !simulated else { return }
-                            guard session.usableToken() != nil else { clearSession(); return }
-                            simulated = true
+                        ForEach(PrivateReadMetric.allCases) { metric in
+                            Toggle(metric.title, isOn: Binding(
+                                get: { consent.metrics.contains(metric) },
+                                set: { enabled in
+                                    consent.setMetric(metric, enabled: enabled)
+                                    consentError = false
+                                }))
                         }
-                            .disabled(!hasSelection || !accepted || simulated)
-                        if simulated {
+                        Picker("Veri aralığı", selection: Binding(
+                            get: { consent.rangeDays },
+                            set: { days in consent.setRangeDays(days); consentError = false })) {
+                            ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
+                                Text("Son \(days) gün").tag(days)
+                            }
+                        }
+                        Picker("İzin süresi", selection: Binding(
+                            get: { consent.expiryDays },
+                            set: { days in consent.setExpiryDays(days); consentError = false })) {
+                            ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
+                                Text("\(days) gün").tag(days)
+                            }
+                        }
+                        Text("Salt okunur özet erişimi. Veri aralığı onay anında UTC olarak sabitlenir; otomatik yenilenmez.")
+                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: Binding(
+                            get: { consent.accepted },
+                            set: { value in consent.setAccepted(value); consentError = false }))
+                            .disabled(!consent.hasValidScope || consent.confirmedRequest != nil)
+                        Button("Örnek onayı tamamla") {
+                            let now = Date()
+                            guard session.usableToken(now: now) != nil else { clearSession(); return }
+                            do {
+                                try consent.confirm(now: now)
+                                consentError = false
+                            } catch {
+                                consentError = true
+                            }
+                        }
+                        .disabled(!consent.canConfirm)
+                        if let request = consent.confirmedRequest {
                             Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
+                            LabeledContent("Başlangıç (UTC)", value: request.from)
+                            LabeledContent("Bitiş (UTC)", value: request.to)
+                            LabeledContent("İzin bitişi (UTC)", value: request.expiresAt)
+                        }
+                        if consentError {
+                            Text("Örnek izin doğrulanamadı.").foregroundStyle(.secondary)
                         }
                         Button("Örnek izni sıfırla", role: .destructive) { resetConsent() }
                     }
                 }
             }
-            .onChange(of: steps) { _, _ in accepted = false; simulated = false }
-            .onChange(of: weight) { _, _ in accepted = false; simulated = false }
-            .onChange(of: sleep) { _, _ in accepted = false; simulated = false }
-            .onChange(of: accepted) { _, value in if !value { simulated = false } }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
                     clearSession()
