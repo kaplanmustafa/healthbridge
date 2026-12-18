@@ -68,7 +68,8 @@ async function main() {
     app.enableShutdownHooks();
     stage='http_listen';
     await app.listen(port,host);
-    const address=app.getHttpServer().address();
+    const bound=app.getHttpServer().address();
+    const address=bound && typeof bound==='object'?bound:undefined;
     // Log only the actual numeric port and fixed interface category, never env values.
     const binding=address?.address==='0.0.0.0'?'all_ipv4':address?.address==='127.0.0.1'?'loopback':'other';
     console.log(`HealthBridge API listening port=${address?.port??port} binding=${binding}`);
