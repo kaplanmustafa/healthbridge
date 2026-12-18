@@ -1,6 +1,6 @@
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
-const {randomBytes}=require('node:crypto');
+const {randomBytes,createHash}=require('node:crypto');
 const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const {seal,unseal,tokenHash,newToken}=require('../dist/security');
@@ -274,6 +274,47 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await assert.rejects(enrollment.redeem(future.code));
       await assert.rejects(consent.beginPairing('Bearer '+active.token));
       await grant();
+    });
+    await t.test('device rotation and revocation isolate owners and preserve independent read consent',async()=>{
+      const invitation=await enrollment.issue(ma);
+      const issued=await db.pool.query('SELECT code_hash FROM hb_device_enrollment WHERE owner_id=$1',[A.ownerId]);
+      assert.equal(issued.rows[0].code_hash.length,32);
+      assert.deepEqual(issued.rows[0].code_hash,createHash('sha256').update(invitation.code).digest());
+
+      const first=await enrollment.redeem(invitation.code);
+      const firstAuth='Bearer '+first.token;
+      const stored=await db.pool.query('SELECT token_hash FROM hb_pairing_sessions WHERE owner_id=$1',[A.ownerId]);
+      assert.equal(stored.rows[0].token_hash.length,32);
+      assert.deepEqual(stored.rows[0].token_hash,createHash('sha256').update(first.token).digest());
+      const stale=await pair(firstAuth);
+
+      const second=await enrollment.redeem((await enrollment.issue(ma)).code);
+      const secondAuth='Bearer '+second.token;
+      await assert.rejects(consent.beginPairing(firstAuth),err=>err.getStatus()===401);
+      await assert.rejects(consent.confirmPairing(secondAuth,stale.id,stale.proof,approval),err=>err.getStatus()===403);
+      assert.equal(await authorized(),A.ownerId);
+
+      const other=await enrollment.redeem((await enrollment.issue(mb)).code);
+      const otherAuth='Bearer '+other.token;
+      const aPending=await pair(secondAuth);
+      const bPending=await pair(otherAuth,{...identity,subject:'synthetic-device-B'});
+      await assert.rejects(consent.confirmPairing(otherAuth,aPending.id,aPending.proof,approval),err=>err.getStatus()===403);
+      await assert.rejects(consent.confirmPairing(secondAuth,bPending.id,bPending.proof,approval),err=>err.getStatus()===403);
+
+      await enrollment.revoke(mb);
+      await assert.rejects(consent.beginPairing(otherAuth),err=>err.getStatus()===401);
+      await assert.rejects(consent.confirmPairing(mb,bPending.id,bPending.proof,approval),err=>err.getStatus()===403);
+      assert.deepEqual(await consent.confirmPairing(secondAuth,aPending.id,aPending.proof,approval),{granted:true});
+
+      const pending=await pair(secondAuth);
+      await enrollment.revoke(ma);
+      await assert.rejects(consent.beginPairing(secondAuth),err=>err.getStatus()===401);
+      await assert.rejects(consent.confirmPairing(ma,pending.id,pending.proof,approval),err=>err.getStatus()===403);
+      // Revoking the device session is not revocation of an existing read grant.
+      assert.equal(await authorized(),A.ownerId);
+      await consent.revokeAll(ma);
+      await assert.rejects(authorized(),err=>err.getStatus()===403);
+      await grant(); // Restore the setup expected by the owner-erasure test below.
     });
     await t.test('token listings never reveal keys; revoke and delete owner data',async()=>{
       const list=await req('GET','/v1/tokens',A.token,undefined,200);
