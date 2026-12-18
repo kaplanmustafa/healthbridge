@@ -11,6 +11,7 @@ import { installAuthPreview } from './mcp-auth-preview';
 import { PrivatePairingApi } from './private-pairing-api';
 import { PrivateSummaryMcpController } from './private-summary-mcp';
 import { createPrivateLimiter } from './private-rate-limit';
+import { listenConfig } from './listen-config';
 
 @Module({controllers:[Api,PreviewMcpController,PrivatePairingApi,PrivateSummaryMcpController],providers:[Database]})
 class AppModule {}
@@ -59,9 +60,22 @@ export async function createApp() {
   return app;
 }
 async function main() {
-  const app=await createApp();
-  app.enableShutdownHooks();
-  await app.listen(Number(process.env.PORT??3000),process.env.HOST??'127.0.0.1');
-  console.log('HealthBridge API listening');
+  let stage: 'listen_config' | 'app_init' | 'http_listen' = 'listen_config';
+  try {
+    const {host,port}=listenConfig();
+    stage='app_init';
+    const app=await createApp();
+    app.enableShutdownHooks();
+    stage='http_listen';
+    await app.listen(port,host);
+    const bound=app.getHttpServer().address();
+    const address=bound && typeof bound==='object'?bound:undefined;
+    // Log only the actual numeric port and fixed interface category, never env values.
+    const binding=address?.address==='0.0.0.0'?'all_ipv4':address?.address==='127.0.0.1'?'loopback':'other';
+    console.log(`HealthBridge API listening port=${address?.port??port} binding=${binding}`);
+  } catch {
+    console.error(`API startup failed stage=${stage}`);
+    process.exit(1);
+  }
 }
-if(require.main===module) main().catch(()=>{console.error('API startup failed');process.exit(1);});
+if(require.main===module) void main();
