@@ -55,5 +55,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
-      - run: docker build -f backend/Dockerfile .
+      - run: docker build -t healthbridge-backend-smoke -f backend/Dockerfile .
+        working-directory: .
+      - run: bash backend/scripts/container-preview-smoke.sh
         working-directory: .
