@@ -162,6 +162,7 @@ final class SummaryViewModel: ObservableObject {
     @Published var selection: Set<HealthMetric> = Set(SummaryMetric.catalog.map(\.metric)) { didSet { clear() } }
     @Published private(set) var entries: [SummaryEntry] = []
     @Published private(set) var window: DateInterval?
+    @Published private(set) var resultID: UUID?
     @Published private(set) var busy = false
     @Published private(set) var error: String?
     private let service = HealthSummaryService()
@@ -169,6 +170,7 @@ final class SummaryViewModel: ObservableObject {
 
     func clear() {
         generation = UUID()
+        resultID = nil
         entries = []
         window = nil
         error = nil
@@ -187,6 +189,7 @@ final class SummaryViewModel: ObservableObject {
             guard generation == requestedGeneration, !Task.isCancelled else { return }
             window = range
             entries = results
+            resultID = requestedGeneration
         } catch {
             guard generation == requestedGeneration else { return }
             self.error = error.localizedDescription
@@ -252,5 +255,39 @@ enum LocalSummaryShare {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return String(decoding: try encoder.encode(payload), as: UTF8.self)
+    }
+}
+
+
+/// A local share approval is bound to one computed result and is consumed on
+/// every share attempt, including failed validation. It is never persisted.
+struct LocalSummaryShareDraft {
+    private(set) var selected: Set<PrivateReadMetric> = []
+    private var approvedResultID: UUID?
+
+    mutating func setMetric(_ metric: PrivateReadMetric, enabled: Bool) {
+        guard selected.contains(metric) != enabled else { return }
+        if enabled { selected.insert(metric) } else { selected.remove(metric) }
+        approvedResultID = nil
+    }
+
+    mutating func setAccepted(_ accepted: Bool, resultID: UUID?) {
+        approvedResultID = accepted && !selected.isEmpty ? resultID : nil
+    }
+
+    func canShare(resultID: UUID?) -> Bool {
+        guard let resultID else { return false }
+        return !selected.isEmpty && approvedResultID == resultID
+    }
+
+    mutating func consume(entries: [SummaryEntry], window: DateInterval, resultID: UUID) throws -> String {
+        defer { reset() }
+        return try LocalSummaryShare.text(entries: entries, window: window,
+            selected: selected, accepted: canShare(resultID: resultID))
+    }
+
+    mutating func reset() {
+        selected = []
+        approvedResultID = nil
     }
 }

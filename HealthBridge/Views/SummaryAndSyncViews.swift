@@ -4,8 +4,9 @@ import UIKit
 @MainActor
 struct SummaryScreen: View {
     @ObservedObject var model: SummaryViewModel
-    @State private var shareSelection: Set<PrivateReadMetric> = []
-    @State private var shareAccepted = false
+    @State private var shareDraft = LocalSummaryShareDraft()
+    @State private var shareItem: LocalSummaryShareItem?
+    @State private var shareFailed = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -93,11 +94,20 @@ struct SummaryScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
-        .onChange(of: model.window) { _, _ in resetShare() }
+        .onChange(of: model.resultID) { _, _ in resetShare(); shareItem = nil }
         .onChange(of: model.selection) { _, _ in resetShare() }
         .onChange(of: model.busy) { _, _ in resetShare() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { resetShare() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { resetShare() }
+            if phase == .background { shareItem = nil }
+        }
         .onDisappear { resetShare() }
+        .sheet(item: $shareItem, onDismiss: { resetShare() }) { item in
+            LocalSummaryActivitySheet(text: item.text) {
+                if shareItem?.id == item.id { shareItem = nil }
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
 
     private func sharePanel(range: DateInterval) -> some View {
@@ -113,36 +123,81 @@ struct SummaryScreen: View {
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(available) { metric in
                     Toggle(metric.title, isOn: Binding(
-                        get: { shareSelection.contains(metric) },
+                        get: { shareDraft.selected.contains(metric) },
                         set: { value in
-                            shareAccepted = false
-                            if value { shareSelection.insert(metric) } else { shareSelection.remove(metric) }
+                            shareDraft.setMetric(metric, enabled: value)
+                            shareFailed = false
                         }
                     ))
                 }
-                Toggle("Seçtiğim özeti paylaşmak istiyorum.", isOn: $shareAccepted)
-                    .disabled(shareSelection.isEmpty)
-                if let text = try? LocalSummaryShare.text(entries: model.entries, window: range,
-                    selected: shareSelection, accepted: shareAccepted) {
-                    ShareLink(item: text) {
-                        Label("Paylaşım ekranını aç", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
+                Toggle("Seçtiğim özeti paylaşmak istiyorum.", isOn: Binding(
+                    get: { shareDraft.canShare(resultID: model.resultID) },
+                    set: { value in
+                        shareDraft.setAccepted(value, resultID: model.resultID)
+                        shareFailed = false
+                    }))
+                    .disabled(shareDraft.selected.isEmpty || model.resultID == nil)
+                Button {
+                    openShare(expectedRange: range)
+                } label: {
+                    Label("Paylaşım ekranını aç", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!shareDraft.canShare(resultID: model.resultID) || model.busy || shareItem != nil)
+                Text("Her paylaşım denemesi için yeniden seçim ve onay gerekir.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if shareFailed {
+                    Text("Özet paylaşıma hazırlanamadı. Seçimini ve onayını yenile.")
+                        .font(.caption).foregroundStyle(.orange)
                 }
             }
         }
     }
 
+    private func openShare(expectedRange: DateInterval) {
+        guard scenePhase == .active, !model.busy, shareItem == nil,
+              let range = model.window, range == expectedRange, let resultID = model.resultID else {
+            resetShare()
+            shareFailed = true
+            return
+        }
+        do {
+            let text = try shareDraft.consume(entries: model.entries, window: range, resultID: resultID)
+            shareFailed = false
+            shareItem = LocalSummaryShareItem(text: text)
+        } catch {
+            shareFailed = true
+        }
+    }
+
     private func resetShare() {
-        shareSelection = []
-        shareAccepted = false
+        shareDraft.reset()
+        shareFailed = false
     }
 
     private func display(_ value: Double, unit: String) -> String {
         let formatted = value.formatted(.number.precision(.fractionLength(0...2)))
         return unit == "count" ? formatted : "\(formatted) \(unit)"
     }
+}
+
+private struct LocalSummaryShareItem: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+private struct LocalSummaryActivitySheet: UIViewControllerRepresentable {
+    let text: String
+    let didFinish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in didFinish() }
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 @MainActor
