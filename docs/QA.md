@@ -47,6 +47,7 @@ Proje yapılandırması ve kaynak tutarlılığı kontrol edilmiş, GitHub Actio
 ## 1.2 fiziksel iPhone kontrolü
 
 - Özet: bugün / 7 / 30 gün; izin verilen ve olmayan türler; boş kayıt için —; uyku süreleri ve kaynak farklılıkları; özet temizleme; paylaşım yapılmadığını doğrula.
+- Özet paylaşımı: seçili türleri onayla, paylaşım ekranını aç, iptal et; seçim ve onay temizlenmiş olmalı. Yeniden paylaşım için yeni onay, özet yenilemesinde eski onayın geçersizliği ve arka plana geçişte bekleyen paylaşımın temizlenmesini sentetik örnekle fiziksel iPhone'da kontrol et.
 - Otomatik aktarım başlangıçta kapalı olmalı. Sentetik test hizmeti (yetkili sağlık servisi, HTTPS ve test Bearer anahtarı) ile hedefi/türleri onayla; ilk deneme, son deneme ve son başarılı HTTP zamanlarını kontrol et.
 - Hedef/anahtar düzenlendiğinde izin kapansın. Seçim sonradan değişse bile onaylı otomatik kapsam değişmesin. Durdur ve yeniden aç: etkin olmadan ağ isteği yapılmamalı.
 - 4xx/5xx, bağlantı kesintisi, kısmi okuma, hiç kayıt olmaması, cihaz kilidi, arka plan yenileme kapalı; başarı yanlış gösterilmemeli. Alıcı UUID ile yinelenen kayıtları tekilleştirmeli.

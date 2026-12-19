@@ -360,6 +360,52 @@ final class ExportTests: XCTestCase {
         XCTAssertFalse(onlySteps.contains("\"sleep\""))
     }
 
+    func testLocalSummaryShareApprovalIsSingleUseAndBoundToResult() throws {
+        let range = DateInterval(start: Date(timeIntervalSince1970: 1_700_000_000), duration: 86400)
+        let resultID = UUID()
+        let otherResultID = UUID()
+        let entry = SummaryEntry(definition: .init(metric: .steps, aggregation: .total),
+            value: 350, unit: "count", readFailed: false)
+        var draft = LocalSummaryShareDraft()
+        draft.setAccepted(true, resultID: resultID)
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+        draft.setMetric(.steps, enabled: true)
+        draft.setAccepted(true, resultID: resultID)
+        XCTAssertTrue(draft.canShare(resultID: resultID))
+        XCTAssertFalse(draft.canShare(resultID: otherResultID))
+        XCTAssertFalse(draft.canShare(resultID: nil))
+        XCTAssertThrowsError(try draft.consume(entries: [entry], window: range, resultID: otherResultID))
+        XCTAssertTrue(draft.selected.isEmpty)
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+
+        draft.setMetric(.steps, enabled: true)
+        draft.setAccepted(true, resultID: resultID)
+        XCTAssertNoThrow(try draft.consume(entries: [entry], window: range, resultID: resultID))
+        XCTAssertTrue(draft.selected.isEmpty)
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+        XCTAssertThrowsError(try draft.consume(entries: [entry], window: range, resultID: resultID))
+    }
+
+    func testLocalSummaryShareScopeChangeAndFailedValidationRequireNewApproval() throws {
+        let range = DateInterval(start: Date(timeIntervalSince1970: 1_700_000_000), duration: 86400)
+        let resultID = UUID()
+        var draft = LocalSummaryShareDraft()
+        draft.setMetric(.steps, enabled: true)
+        draft.setAccepted(true, resultID: resultID)
+        draft.setMetric(.weight, enabled: true)
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+        draft.setAccepted(true, resultID: resultID)
+        XCTAssertThrowsError(try draft.consume(entries: [], window: range, resultID: resultID))
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+        XCTAssertTrue(draft.selected.isEmpty)
+
+        draft.setMetric(.sleep, enabled: true)
+        draft.setAccepted(true, resultID: resultID)
+        draft.reset()
+        XCTAssertFalse(draft.canShare(resultID: resultID))
+        XCTAssertTrue(draft.selected.isEmpty)
+    }
+
     func testJSONSchemaAndRecords() throws {
         let export = fixture()
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: ExportService.json(export)) as? [String: Any])
