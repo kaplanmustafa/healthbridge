@@ -40,6 +40,27 @@ final class ExportTests: XCTestCase {
         }
     }
 
+    func testPrivateConsentExactMaximumAndNonFiniteDates() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let maximum = PrivateReadConsentRequest.maximumDuration
+        let start = now.addingTimeInterval(-maximum)
+        let expiry = now.addingTimeInterval(maximum)
+        XCTAssertNoThrow(try PrivateReadConsentRequest(metrics: [.steps], from: start,
+            to: now, expiresAt: expiry, accepted: true, now: now))
+        XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: [.steps],
+            from: start.addingTimeInterval(-1), to: now, expiresAt: expiry, accepted: true, now: now))
+        XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: [.steps],
+            from: start, to: now, expiresAt: expiry.addingTimeInterval(1), accepted: true, now: now))
+        for invalid in [Date(timeIntervalSince1970: .infinity), Date(timeIntervalSince1970: -.infinity)] {
+            XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: [.steps],
+                from: invalid, to: now, expiresAt: expiry, accepted: true, now: now))
+            XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: [.steps],
+                from: start, to: invalid, expiresAt: expiry, accepted: true, now: now))
+            XCTAssertThrowsError(try PrivateReadConsentRequest(metrics: [.steps],
+                from: start, to: now, expiresAt: invalid, accepted: true, now: now))
+        }
+    }
+
     func testPrivateConsentDraftRequiresFreshApprovalForScopeChanges() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         var draft = PrivateReadConsentDraft()
