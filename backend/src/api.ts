@@ -139,6 +139,8 @@ export class Api {
       if (object(body).confirm!=='DELETE_ALL_HEALTH_DATA') throw new BadRequestException('Explicit confirmation required');
       await c.query("UPDATE hb_tokens SET revoked_at=COALESCE(revoked_at,now()) WHERE owner_id=$1 AND scope<>'manage'",[g.owner_id]);
       if(!previewMode()) {
+        await c.query('DELETE FROM hb_device_proof_challenges WHERE owner_id=$1',[g.owner_id]);
+        await c.query('DELETE FROM hb_registered_device_keys WHERE owner_id=$1',[g.owner_id]);
         await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1',[g.owner_id]);
         await c.query('DELETE FROM hb_pairing_sessions WHERE owner_id=$1',[g.owner_id]);
         await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
