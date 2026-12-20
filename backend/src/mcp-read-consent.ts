@@ -135,6 +135,18 @@ export class McpReadConsent {
       return {cancelled:true};
     });
   }
+  // Independent of device enrollment: a revoked device session does not remove a
+  // previously granted read permission. Only summarize currently unexpired grants.
+  async status(managementAuth:unknown) {
+    enabled();
+    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      const {rows}=await c.query<{activeGrantCount:number;nextExpiryAt:Date|null}>(`SELECT
+        count(*)::int AS "activeGrantCount", min(expires_at) AS "nextExpiryAt"
+        FROM hb_mcp_read_grants WHERE owner_id=$1 AND revoked_at IS NULL
+        AND expires_at>statement_timestamp() AND consent_version=$2`,[g.owner_id,CONSENT_VERSION]);
+      return rows[0];
+    });
+  }
   async revokeAll(managementAuth:unknown) {
     enabled();
     return authorizedPairing(this.db,managementAuth,async(c,g)=>{

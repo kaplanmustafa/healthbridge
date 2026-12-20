@@ -38,6 +38,26 @@ export async function authorizedPairing<T>(db:Database,auth:unknown,action:(c:Po
 }
 export class PrivateDeviceEnrollment {
   constructor(private readonly db:Database){}
+  // Owner-management only: status is a snapshot, not a proof that a device is
+  // trusted. Do not return the invitation, token, hashes, owner or OAuth identity.
+  async status(managementAuth:unknown){
+    enabled();
+    return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      const {rows}=await c.query<{
+        invitationExpiresAt:Date|null;
+        pairingSessionExpiresAt:Date|null;
+        pendingPairingExpiresAt:Date|null;
+      }>(`SELECT
+        (SELECT expires_at FROM hb_device_enrollment
+          WHERE owner_id=$1 AND expires_at>statement_timestamp()) AS "invitationExpiresAt",
+        (SELECT expires_at FROM hb_pairing_sessions
+          WHERE owner_id=$1 AND expires_at>statement_timestamp()) AS "pairingSessionExpiresAt",
+        (SELECT max(expires_at) FROM hb_mcp_pairings
+          WHERE owner_id=$1 AND expires_at>statement_timestamp()
+          AND consumed_at IS NULL AND cancelled_at IS NULL) AS "pendingPairingExpiresAt"`,[g.owner_id]);
+      return rows[0];
+    });
+  }
   async issue(managementAuth:unknown){
     enabled();
     return this.db.authorized(managementAuth,'manage',async(c,g)=>{

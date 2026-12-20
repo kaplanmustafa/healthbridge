@@ -20,6 +20,14 @@ export class PrivatePairingApi{
     if(origin!==undefined)throw new ForbiddenException();
     if(typeof contentType!=='string'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType))throw new UnsupportedMediaTypeException();
   }
+  @Post('enrollment/status')
+  enrollmentStatus(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.check(origin,ct);exactBody(body,[]);return this.enrollment.status(auth);
+  }
+  @Post('consent/status')
+  consentStatus(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.check(origin,ct);exactBody(body,[]);return this.consent.status(auth);
+  }
   @Post('enrollment/issue')
   issueEnrollment(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
     this.check(origin,ct);exactBody(body,[]);return this.enrollment.issue(auth);
