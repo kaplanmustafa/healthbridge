@@ -23,7 +23,7 @@ async function lockInvitation(c:PoolClient,hash:Buffer){
   const owner=initial.rows[0].owner_id;
   await c.query('SELECT id FROM hb_users WHERE id=$1 FOR UPDATE',[owner]);
   const invite=await c.query<{expires_at:Date;now:Date}>(`SELECT expires_at,clock_timestamp() AS now
-    FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND expires_at>clock_timestamp()`,[owner,hash]);
+    FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND proof_required AND expires_at>clock_timestamp()`,[owner,hash]);
   if(!invite.rowCount)throw new UnauthorizedException();
   return {owner,...invite.rows[0]};
 }
@@ -67,7 +67,7 @@ export class PrivateDeviceProofEnrollment {
           throw new UnauthorizedException();
         const used=await c.query('DELETE FROM hb_device_proof_challenges WHERE owner_id=$1 AND invitation_hash=$2 AND nonce=$3 AND expires_at>clock_timestamp()',
           [invite.owner,hash,row.nonce]);
-        const consumed=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND expires_at>clock_timestamp()',
+        const consumed=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND proof_required AND expires_at>clock_timestamp()',
           [invite.owner,hash]);
         if(used.rowCount!==1||consumed.rowCount!==1)throw new UnauthorizedException();
         const deviceId=randomUUID();

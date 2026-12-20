@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS hb_device_enrollment (
   code_hash bytea UNIQUE NOT NULL,
   expires_at timestamptz NOT NULL
 );
+-- Existing invitations are legacy-only; a proof invitation must be issued
+-- explicitly by owner management. Never infer its mode from a client request.
+ALTER TABLE hb_device_enrollment ADD COLUMN IF NOT EXISTS proof_required boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS hb_pairing_sessions (
   owner_id uuid PRIMARY KEY REFERENCES hb_users(id) ON DELETE CASCADE,
   token_hash bytea UNIQUE NOT NULL,
@@ -74,14 +77,29 @@ export class PrivateDeviceEnrollment {
     });
   }
   async issue(managementAuth:unknown){
+    return this.issueWithMode(managementAuth,false);
+  }
+  // Internal only. A future trusted owner UI explicitly chooses proof-only
+  // registration; a bearer-only caller cannot switch that invitation's mode.
+  async issueProof(managementAuth:unknown){
+    return this.issueWithMode(managementAuth,true);
+  }
+  private async issueWithMode(managementAuth:unknown,proofRequired:boolean){
     enabled();
     return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      if(!proofRequired){
+        const proof=await c.query(`SELECT 1 FROM hb_device_enrollment WHERE owner_id=$1 AND proof_required
+          UNION ALL SELECT 1 FROM hb_device_proof_challenges WHERE owner_id=$1
+          UNION ALL SELECT 1 FROM hb_registered_device_keys WHERE owner_id=$1`,[g.owner_id]);
+        if(proof.rowCount)throw new ForbiddenException('Proof enrollment required');
+      }
       await c.query('DELETE FROM hb_device_proof_challenges WHERE owner_id=$1',[g.owner_id]);
       const code=secret();
-      const r=await c.query(`INSERT INTO hb_device_enrollment(owner_id,code_hash,expires_at)
-        VALUES($1,$2,clock_timestamp()+interval '10 minutes')
-        ON CONFLICT(owner_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,expires_at=EXCLUDED.expires_at
-        RETURNING expires_at`,[g.owner_id,digest(code)]);
+      const r=await c.query(`INSERT INTO hb_device_enrollment(owner_id,code_hash,expires_at,proof_required)
+        VALUES($1,$2,clock_timestamp()+interval '10 minutes',$3)
+        ON CONFLICT(owner_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,
+        expires_at=EXCLUDED.expires_at,proof_required=EXCLUDED.proof_required
+        RETURNING expires_at`,[g.owner_id,digest(code),proofRequired]);
       return {code,expiresAt:r.rows[0].expires_at};
     });
   }
@@ -99,7 +117,7 @@ export class PrivateDeviceEnrollment {
       const proof=await c.query(`SELECT 1 FROM hb_device_proof_challenges WHERE owner_id=$1
         UNION ALL SELECT 1 FROM hb_registered_device_keys WHERE owner_id=$1`,[owner]);
       if(proof.rowCount)throw new UnauthorizedException();
-      const used=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND expires_at>clock_timestamp()',[owner,hash]);
+      const used=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND NOT proof_required AND expires_at>clock_timestamp()',[owner,hash]);
       if(used.rowCount!==1)throw new UnauthorizedException();
       const token='hbp_'+secret();
       // New session replaces the old one and invalidates its pending pairing.
