@@ -19,3 +19,34 @@ test('private limiter recovers from backward clock and isolates instances',()=>{
   assert.equal(createPrivateLimiter()('/v1/private/pairing/begin',1000),undefined);
   assert.equal(limit('/v1/private/pairing/begin',999),undefined);
 });
+
+test('sensitive pairing routes have independent tighter budgets and preserve aggregate capacity',()=>{
+  const limit=createPrivateLimiter();
+  const root='/v1/private/pairing/';
+  const routes=['enrollment/issue','enrollment/redeem','claim','confirm'];
+  for(const route of routes.slice(0,3)){
+    for(let i=0;i<8;i++)assert.equal(limit(root+route,0),undefined);
+    for(let i=0;i<50;i++)assert.equal(limit((root+route).toUpperCase()+'/',0),60);
+    assert.equal(limit(root+route,59999),1);
+  }
+  // Rejected attempts do not use the remaining shared budget.
+  assert.equal(limit(root+'enrollment/revoke',0),undefined);
+  assert.equal(limit(root+'revoke',0),undefined);
+  for(let i=0;i<4;i++)assert.equal(limit(root+'confirm',0),undefined);
+  assert.equal(limit(root+'confirm',0),60);
+  assert.equal(limit('/mcp/private',0),undefined);
+  // No stale route state across window reset.
+  for(let i=0;i<8;i++)assert.equal(limit(root+'confirm',60000),undefined);
+  assert.equal(limit(root+'confirm',60000),60);
+  assert.equal(limit(root+'enrollment/redeem',60000),undefined);
+});
+
+test('route aliases cannot bypass the tighter limit and unknown paths share the aggregate bucket',()=>{
+  const limit=createPrivateLimiter();
+  const path='/v1/private/pairing/enrollment/redeem';
+  for(let i=0;i<8;i++)assert.equal(limit(i%2?path:path.toUpperCase()+'/',100),undefined);
+  assert.equal(limit(path+'/',100),60);
+  for(let i=0;i<22;i++)assert.equal(limit('/v1/private/pairing/unknown-'+i,100),undefined);
+  assert.equal(limit('/v1/private/pairing/cancel',100),60);
+  assert.equal(limit('/healthz',100),undefined);
+});
