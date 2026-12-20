@@ -359,6 +359,71 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal((await keys(Y)).rowCount,0);
       assert.equal((await challenges(Y)).rowCount,0);
     });
+    await t.test('registered-device action proof consumes one nonce atomically with pending pairing',async()=>{
+      const {generateKeyPairSync,sign,randomUUID}=require('node:crypto');
+      const {PrivateDeviceProofEnrollment}=require('../dist/private-device-proof-enrollment');
+      const {PrivateDeviceActionAuthorization}=require('../dist/private-device-action-authorization');
+      const {deviceProofTranscript,deviceActionTranscript}=require('../dist/private-device-proof');
+      const registration=new PrivateDeviceProofEnrollment(db),actions=new PrivateDeviceActionAuthorization(db);
+      const audience='https://mcp.example.test/mcp/private';
+      function key(){
+        const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+        const jwk=publicKey.export({format:'jwk'});
+        const wire=Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]).toString('base64url');
+        return {wire,sign:bytes=>sign('sha256',bytes,{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
+      }
+      async function register(owner,k){
+        const invite=await enrollment.issueProof('Bearer '+owner.token);
+        const c=await registration.begin(audience,invite.code,k.wire);
+        return (await registration.redeem(audience,invite.code,k.wire,k.sign(deviceProofTranscript(c)))).deviceId;
+      }
+      const X=await db.createUser(),Y=await db.createUser(),k=key(),other=key(),replacement=key();
+      const mx='Bearer '+X.token,my='Bearer '+Y.token;
+      const xid=await register(X,k),yid=await register(Y,other);
+      const rows=owner=>db.pool.query('SELECT nonce FROM hb_device_action_challenges WHERE owner_id=$1',[owner.ownerId]);
+      await assert.rejects(actions.challenge(audience,randomUUID()),err=>err.getStatus()===401);
+      await assert.rejects(actions.challenge(audience,'invalid'),err=>err.getStatus()===400);
+      const xc=await actions.challenge(audience,xid),yc=await actions.challenge(audience,yid);
+      assert.deepEqual(await actions.challenge(audience,xid),xc); // no unauthenticated nonce rotation
+      assert.notEqual(xc.nonce,yc.nonce);
+      const xs=k.sign(deviceActionTranscript(xc)),ys=other.sign(deviceActionTranscript(yc));
+      await assert.rejects(actions.beginPairing(audience,xid,ys),err=>err.getStatus()===401);
+      await assert.rejects(actions.beginPairing(audience,yid,xs),err=>err.getStatus()===401);
+      await assert.rejects(actions.beginPairing('https://wrong.example.test/mcp/private',xid,xs),err=>err.getStatus()===401);
+      assert.equal((await rows(X)).rowCount,1);
+      assert.equal((await enrollment.status(mx)).pendingPairingExpiresAt,null);
+      const concurrent=await Promise.allSettled([actions.beginPairing(audience,xid,xs),actions.beginPairing(audience,xid,xs)]);
+      const success=concurrent.filter(r=>r.status==='fulfilled');
+      assert.equal(success.length,1);
+      assert.deepEqual(Object.keys(success[0].value).sort(),['code','expiresAt','id']);
+      assert.equal((await rows(X)).rowCount,0);
+      assert.equal((await rows(Y)).rowCount,1);
+      assert.ok((await enrollment.status(mx)).pendingPairingExpiresAt);
+      assert.equal((await enrollment.status(my)).pendingPairingExpiresAt,null);
+      assert.equal((await consent.status(mx)).activeGrantCount,0);
+      await assert.rejects(actions.beginPairing(audience,xid,xs));
+      const expired=await actions.challenge(audience,xid);
+      await db.pool.query("UPDATE hb_device_action_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[X.ownerId]);
+      await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(expired))));
+      const outstanding=await actions.challenge(audience,xid);
+      assert.notEqual(outstanding.nonce,expired.nonce);
+      const rotated=await register(X,replacement);
+      assert.notEqual(rotated,xid);
+      assert.equal((await rows(X)).rowCount,0);
+      await assert.rejects(actions.challenge(audience,xid));
+      await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(outstanding))));
+      assert.equal((await enrollment.status(mx)).pendingPairingExpiresAt,null);
+      const current=await actions.challenge(audience,rotated);
+      await assert.rejects(actions.beginPairing(audience,rotated,k.sign(deviceActionTranscript(current))));
+      await enrollment.revoke(mx);
+      assert.equal((await rows(X)).rowCount,0);
+      await assert.rejects(actions.beginPairing(audience,rotated,replacement.sign(deviceActionTranscript(current))));
+      // Erasure cascades the action challenge with the registered key.
+      await req('DELETE','/v1/health/records',Y.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
+      assert.equal((await rows(Y)).rowCount,0);
+      await assert.rejects(actions.beginPairing(audience,yid,ys));
+      assert.equal((await consent.status(my)).activeGrantCount,0);
+    });
     await t.test('device rotation and revocation isolate owners and preserve independent read consent',async()=>{
       const invitation=await enrollment.issue(ma);
       const issued=await db.pool.query('SELECT code_hash FROM hb_device_enrollment WHERE owner_id=$1',[A.ownerId]);
@@ -536,11 +601,14 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     const {McpReadConsent}=require('../dist/mcp-read-consent');
     const consent=new McpReadConsent(app.get(Database));
     await assert.rejects(consent.beginPairing('Bearer '+manage),/unavailable in synthetic preview/);
-    const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name, to_regclass('hb_mcp_pairings') AS pairing, to_regclass('hb_device_proof_challenges') AS challenge, to_regclass('hb_registered_device_keys') AS device");
+    const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name, to_regclass('hb_mcp_pairings') AS pairing, to_regclass('hb_device_proof_challenges') AS challenge, to_regclass('hb_registered_device_keys') AS device, to_regclass('hb_device_action_challenges') AS action_challenge");
     assert.equal(table.rows[0].name,null);
     assert.equal(table.rows[0].pairing,null);
     assert.equal(table.rows[0].challenge,null);
     assert.equal(table.rows[0].device,null);
+    assert.equal(table.rows[0].action_challenge,null);
+    const {PrivateDeviceActionAuthorization}=require('../dist/private-device-action-authorization');
+    await assert.rejects(new PrivateDeviceActionAuthorization(app.get(Database)).challenge('https://mcp.example.test/mcp/private','invalid'),err=>err.getStatus()===403);
     const {PrivateDeviceProofEnrollment}=require('../dist/private-device-proof-enrollment');
     await assert.rejects(new PrivateDeviceProofEnrollment(app.get(Database)).begin('https://mcp.example.test/mcp/private','invalid','invalid'),err=>err.getStatus()===403);
     const {PrivateDeviceEnrollment:PreviewEnrollment}=require('../dist/private-device-enrollment');

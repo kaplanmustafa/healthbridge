@@ -33,6 +33,14 @@ CREATE TABLE IF NOT EXISTS hb_registered_device_keys (
   public_key_hash text UNIQUE NOT NULL,
   registered_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+CREATE TABLE IF NOT EXISTS hb_device_action_challenges (
+  owner_id uuid PRIMARY KEY REFERENCES hb_registered_device_keys(owner_id) ON DELETE CASCADE,
+  device_id uuid NOT NULL,
+  nonce text UNIQUE NOT NULL,
+  public_key_hash text NOT NULL,
+  audience text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
 `;
 function enabled(){
   if(previewMode())throw new ForbiddenException('Private device enrollment unavailable in preview');
