@@ -15,6 +15,21 @@ CREATE TABLE IF NOT EXISTS hb_pairing_sessions (
   token_hash bytea UNIQUE NOT NULL,
   expires_at timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hb_device_proof_challenges (
+  owner_id uuid PRIMARY KEY REFERENCES hb_users(id) ON DELETE CASCADE,
+  invitation_hash bytea NOT NULL,
+  nonce text UNIQUE NOT NULL,
+  public_key_hash text NOT NULL,
+  audience text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hb_registered_device_keys (
+  owner_id uuid PRIMARY KEY REFERENCES hb_users(id) ON DELETE CASCADE,
+  device_id uuid UNIQUE NOT NULL,
+  public_key text NOT NULL,
+  public_key_hash text UNIQUE NOT NULL,
+  registered_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 `;
 function enabled(){
   if(previewMode())throw new ForbiddenException('Private device enrollment unavailable in preview');
@@ -61,6 +76,7 @@ export class PrivateDeviceEnrollment {
   async issue(managementAuth:unknown){
     enabled();
     return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      await c.query('DELETE FROM hb_device_proof_challenges WHERE owner_id=$1',[g.owner_id]);
       const code=secret();
       const r=await c.query(`INSERT INTO hb_device_enrollment(owner_id,code_hash,expires_at)
         VALUES($1,$2,clock_timestamp()+interval '10 minutes')
@@ -78,6 +94,11 @@ export class PrivateDeviceEnrollment {
       if(!initial.rowCount)throw new UnauthorizedException();
       const owner=initial.rows[0].owner_id;
       await c.query('SELECT id FROM hb_users WHERE id=$1 FOR UPDATE',[owner]);
+      // Never fall back to a bearer-only redemption once a proof challenge
+      // or registered device exists. This legacy flow is not trusted enrollment.
+      const proof=await c.query(`SELECT 1 FROM hb_device_proof_challenges WHERE owner_id=$1
+        UNION ALL SELECT 1 FROM hb_registered_device_keys WHERE owner_id=$1`,[owner]);
+      if(proof.rowCount)throw new UnauthorizedException();
       const used=await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1 AND code_hash=$2 AND expires_at>clock_timestamp()',[owner,hash]);
       if(used.rowCount!==1)throw new UnauthorizedException();
       const token='hbp_'+secret();
@@ -93,6 +114,8 @@ export class PrivateDeviceEnrollment {
   async revoke(managementAuth:unknown){
     enabled();
     return this.db.authorized(managementAuth,'manage',async(c,g)=>{
+      await c.query('DELETE FROM hb_device_proof_challenges WHERE owner_id=$1',[g.owner_id]);
+      await c.query('DELETE FROM hb_registered_device_keys WHERE owner_id=$1',[g.owner_id]);
       await c.query('DELETE FROM hb_device_enrollment WHERE owner_id=$1',[g.owner_id]);
       await c.query('DELETE FROM hb_pairing_sessions WHERE owner_id=$1',[g.owner_id]);
       await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
