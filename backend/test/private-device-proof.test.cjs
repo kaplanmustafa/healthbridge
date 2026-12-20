@@ -78,3 +78,49 @@ test('wire transcript is byte-for-byte deterministic and cannot accept delimiter
   assert.throws(()=>deviceProofTranscript({...challenge,nonce:zeros+'\n'}));
   assert.throws(()=>deviceProofTranscript({...challenge,expiresAt:Infinity}));
 });
+
+const {DEVICE_ACTION_PROOF_TTL_MS,createDeviceActionChallenge,deviceActionTranscript,verifyDeviceActionProof}=require('../dist/private-device-proof');
+const deviceId='43fd21fa-4e08-4f0f-b814-c352e3f84b53';
+const otherId='e92d382f-601a-43b5-9c5d-f6ee22a614ac';
+function signAction(pair,challenge){
+  return sign('sha256',deviceActionTranscript(challenge),{key:pair.privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url');
+}
+test('registered-device action proof is bound to current key, device, audience and one narrow action',()=>{
+  const device=keyPair(),other=keyPair(),c=createDeviceActionChallenge(audience,deviceId,device.key,now);
+  const proof=signAction(device,c);
+  assert.equal(c.action,'pairing.begin');
+  assert.equal(c.expiresAt,now+DEVICE_ACTION_PROOF_TTL_MS);
+  assert.notEqual(c.nonce,createDeviceActionChallenge(audience,deviceId,device.key,now).nonce);
+  assert.equal(verifyDeviceActionProof(c,audience,deviceId,device.key,proof,now),true);
+  assert.equal(verifyDeviceActionProof(c,audience,deviceId,device.key,proof,c.expiresAt-1),true);
+  assert.equal(verifyDeviceActionProof(c,audience,deviceId,device.key,proof,c.expiresAt),false);
+  assert.equal(verifyDeviceActionProof(c,audience,deviceId,device.key,proof,now-1),false);
+  assert.equal(verifyDeviceActionProof(c,audience,otherId,device.key,proof,now),false);
+  assert.equal(verifyDeviceActionProof(c,audience,deviceId,other.key,proof,now),false);
+  assert.equal(verifyDeviceActionProof(c,'https://other.example.test/mcp/private',deviceId,device.key,proof,now),false);
+  assert.equal(verifyDeviceActionProof(createDeviceActionChallenge(audience,deviceId,device.key,now),audience,deviceId,device.key,proof,now),false);
+  for(const altered of [{...c,action:'pairing.confirm'},{...c,deviceId:otherId},{...c,nonce:invitation()},
+    {...c,expiresAt:c.expiresAt-1},{...c,publicKeyHash:invitation()},{...c,audience:'https://other.example.test/mcp/private'}]){
+    assert.equal(verifyDeviceActionProof(altered,audience,deviceId,device.key,proof,now),false);
+  }
+});
+test('action proof is domain separated from enrollment and rejects malformed input',()=>{
+  const device=keyPair(),code=invitation(),enrollment=createDeviceProofChallenge(audience,code,device.key,now);
+  const action=createDeviceActionChallenge(audience,deviceId,device.key,now);
+  const enrollmentSig=signature(device,enrollment),actionSig=signAction(device,action);
+  assert.equal(verifyDeviceActionProof(action,audience,deviceId,device.key,enrollmentSig,now),false);
+  assert.equal(verifyDeviceEnrollmentProof(enrollment,audience,code,device.key,actionSig,now),false);
+  assert.equal(deviceActionTranscript(action).toString('utf8'),['healthbridge.private-device-action.v1',
+    audience,deviceId,'pairing.begin',action.nonce,action.publicKeyHash,String(action.expiresAt)].join('\n'));
+  for(const invalid of ['',deviceId.toUpperCase(),deviceId+'\n','43fd21fa-4e08-1f0f-b814-c352e3f84b53',null]){
+    assert.throws(()=>createDeviceActionChallenge(audience,invalid,device.key,now));
+    assert.equal(verifyDeviceActionProof(action,audience,invalid,device.key,actionSig,now),false);
+  }
+  for(const invalid of [null,actionSig+'=',Buffer.alloc(64).toString('base64url')]){
+    assert.equal(verifyDeviceActionProof(action,audience,deviceId,device.key,invalid,now),false);
+  }
+  assert.throws(()=>createDeviceActionChallenge(audience,deviceId,device.key,Infinity));
+  assert.throws(()=>createDeviceActionChallenge('https://healthbridge-neon-preview.onrender.com/mcp/private',deviceId,device.key,now));
+  assert.throws(()=>deviceActionTranscript({...action,action:'health.read'}));
+  assert.equal(verifyDeviceActionProof(null,audience,deviceId,device.key,actionSig,now),false);
+});

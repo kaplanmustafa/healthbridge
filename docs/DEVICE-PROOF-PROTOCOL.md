@@ -38,3 +38,9 @@ CryptoKit public key and raw signature representations. Reference:
 
 The existing synthetic preview remains unchanged. All production gates in
 PRIVATE-HEALTH-READ.md stay in force.
+
+## Registered-device action proof (internal, not wired)
+
+The first post-registration operation is deliberately limited to the empty-body `pairing.begin` action. The P-256 wire encoding above is reused, but with a distinct domain and six fields: `healthbridge.private-device-action.v1`, exact configured audience, current canonical UUID v4 device ID, literal `pairing.begin`, 32-byte nonce, SHA-256 of the registered public key, Unix-millisecond expiry. Join with LF and no trailing LF; the nonce expires within 60 seconds. The expected audience, device ID and public key are derived from trusted server state, never an input key or owner ID. Enrollment signatures cannot authorize this operation, nor can proof for one registered key authorize another.
+
+The verifier is a primitive, not an authorization adapter: before wiring it, a server-side transaction must lock the owner, re-read the live key, atomically consume the exact server-retained unexpired nonce with the empty-body operation, and reject revoked/rotated keys, replay, and other actions. No other endpoint, bearer token, read/upload grant, or consent is issued. The iOS action signer, actual device verification and all PRIVATE-HEALTH-READ.md release gates remain required. Synthetic cryptographic tests only.
