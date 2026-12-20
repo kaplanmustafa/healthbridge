@@ -347,7 +347,7 @@ private struct IntegrationScreen: View {
                 .cardStyle()
 
                 CloudPreviewPanel()
-                #if DEBUG
+                #if DEBUG || HEALTHBRIDGE_INTERNAL_TESTFLIGHT
                 PrivateConsentPreview()
                 #endif
 

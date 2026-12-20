@@ -1,8 +1,14 @@
 name: Internal TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact 40-character main commit SHA with successful CI
+        required: true
+        type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: healthbridge-testflight
   cancel-in-progress: false
@@ -17,6 +23,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify selected release commit
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+             [[ "$EXPECTED_COMMIT" != "$GITHUB_SHA" ]] ||
+             [[ "$EXPECTED_COMMIT" != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::Expected verified main SHA does not match this run; refusing to sign"
+            exit 1
+          fi
+      - name: Verify successful CI on exact main commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/verify-testflight-ci.sh
       - name: Verify signing prerequisites and upload internal build
         shell: bash
         env:
@@ -59,7 +82,8 @@ jobs:
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            PRODUCT_BUNDLE_IDENTIFIER="$APP_BUNDLE_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+            PRODUCT_BUNDLE_IDENTIFIER="$APP_BUNDLE_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' archive
           # No IPA or signing material is published as a public Actions artifact.
           cat > "$WORK/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

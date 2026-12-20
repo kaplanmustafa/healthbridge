@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || HEALTHBRIDGE_INTERNAL_TESTFLIGHT
 import SwiftUI
 
 /// UI rehearsal only: no network, management token, HealthKit read or persistent grant.
@@ -10,9 +10,9 @@ struct PrivateConsentPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("ChatGPT bağlantısı • Geliştirme testi", systemImage: "lock.shield")
+            Label("ChatGPT bağlantısı • Sentetik test", systemImage: "lock.shield")
                 .font(.headline)
-            Text("Yerel sentetik prova. Gerçek davet kodu girme; hesap bağlanmaz, sağlık verisi okunmaz veya gönderilmez.")
+            Text("Yerel sentetik prova. Hesap bağlanmaz, gerçek davet kodu kullanılmaz, sağlık verisi okunmaz veya gönderilmez.")
                 .font(.caption).foregroundStyle(.secondary)
             switch flow.stage {
             case .idle, .expired:

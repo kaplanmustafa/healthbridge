@@ -9,6 +9,9 @@ on:
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'
       - '.github/workflows/backend-ci.yml'
+      - '.github/workflows/testflight.yml'
+      - '.github/scripts/verify-testflight-ci.sh'
+      - 'HealthBridge.xcodeproj/project.pbxproj'
   pull_request:
     paths:
       - 'backend/**'
@@ -18,6 +21,9 @@ on:
       - 'docs/healthbridge-v2.schema.json'
       - 'docs/example-export-v2.json'
       - '.github/workflows/backend-ci.yml'
+      - '.github/workflows/testflight.yml'
+      - '.github/scripts/verify-testflight-ci.sh'
+      - 'HealthBridge.xcodeproj/project.pbxproj'
   workflow_dispatch:
 permissions:
   contents: read

@@ -43,3 +43,9 @@ Resmi referanslar:
 - https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/
 - https://developer.apple.com/videos/play/wwdc2021/10204/
 - https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/
+
+## 1.4 dahili sürüm adayı — sentetik cihaz provası
+
+- TestFlight yüklemesinden önce main commit'inin backend/iOS CI ve güvenlik incelemesi tamamlanmalıdır. Manuel workflow'da `expected_commit` alanına doğrulanmış 40 karakterli main SHA değerini gir; workflow checkout SHA ile eşleşmiyorsa imzalamayı reddeder. Ek olarak, imzalama öncesi GitHub Actions üzerinden aynı SHA/main için başarılı iOS CI ve Backend CI push veya manuel çalıştırması doğrulanır; PR/fork sonuçları kabul edilmez. Backend CI sürüm değişikliğinde otomatik tetiklenir; başka bir commit için eksikse mevcut Backend CI workflow'unu main üzerinde manuel çalıştır ve başarılı sonucu bekle. Mevcut owner/main/environment kapıları korunur.
+- Release arşivinde yalnızca mevcut dahili TestFlight workflow'u `HEALTHBRIDGE_INTERNAL_TESTFLIGHT` derleme koşulunu kullanır. Normal Release'te sentetik prova görünmez. iOS CI, imzasız Release konfigürasyonunu da bu koşulla derler.
+- Dahili 1.4 sürümünü kurduktan sonra Bağlantı ekranında “ChatGPT bağlantısı • Sentetik test” bölümünden örnek davet oluştur, tüket, örnek kimlik doğrulamasını simüle et, kapsamı seç, onayla, izni kaldır ve arka plana geçip dönerek sıfırlamayı kontrol et. Gerçek davet, hesap veya Apple Sağlık verisi kullanma. Sonuç yalnızca yerel sentetik UI provasıdır; Secure Enclave, canlı OAuth ve gerçek izin/veri akışı için ayrı fiziksel ve güvenlik doğrulamaları gerekir. Yükleme başarıyla tamamlanmadan sürüm yayınlanmış sayılmaz.
