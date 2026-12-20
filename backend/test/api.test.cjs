@@ -293,13 +293,20 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const mx='Bearer '+X.token,my='Bearer '+Y.token,k=key(),other=key();
       const keys=owner=>db.pool.query('SELECT device_id,public_key FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId]);
       const challenges=owner=>db.pool.query('SELECT nonce FROM hb_device_proof_challenges WHERE owner_id=$1',[owner.ownerId]);
-      const session=await enrollment.redeem((await enrollment.issue(mx)).code);
+      const legacy=await enrollment.issue(mx);
+      await assert.rejects(proof.begin(audience,legacy.code,k.wire),err=>err.getStatus()===401);
+      const session=await enrollment.redeem(legacy.code);
       await consent.beginPairing('Bearer '+session.token);
-      const stale=await enrollment.issue(mx);
+      await assert.rejects(enrollment.issueProof('Bearer '+session.token),err=>err.getStatus()===401);
+      const stale=await enrollment.issueProof(mx);
+      // Proof-only mode is committed before the client sends any challenge.
+      await assert.rejects(enrollment.redeem(stale.code),err=>err.getStatus()===401);
+      await assert.rejects(enrollment.issue(mx),err=>err.getStatus()===403);
       const staleChallenge=await proof.begin(audience,stale.code,k.wire);
-      const invite=await enrollment.issue(mx);
+      const invite=await enrollment.issueProof(mx);
       assert.equal((await challenges(X)).rowCount,0);
       await assert.rejects(proof.redeem(audience,stale.code,k.wire,k.signature(staleChallenge)));
+      await assert.rejects(enrollment.redeem(invite.code),err=>err.getStatus()===401);
       const challenge=await proof.begin(audience,invite.code,k.wire);
       assert.ok(challenge.expiresAt<=new Date(invite.expiresAt).getTime());
       assert.equal((await keys(X)).rowCount,0);
@@ -319,12 +326,13 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await assert.rejects(consent.beginPairing('Bearer '+session.token));
       assert.equal((await enrollment.status(mx)).pendingPairingExpiresAt,null);
       assert.equal((await consent.status(mx)).activeGrantCount,0);
-      const duplicate=await enrollment.issue(my);
+      const duplicate=await enrollment.issueProof(my);
       const duplicateChallenge=await proof.begin(audience,duplicate.code,k.wire);
       await assert.rejects(proof.redeem(audience,duplicate.code,k.wire,k.signature(duplicateChallenge)));
       assert.equal((await keys(Y)).rowCount,0);
       assert.equal((await challenges(Y)).rowCount,1); // rollback preserves challenge
-      const next=await enrollment.issue(mx);
+      await assert.rejects(enrollment.issue(mx),err=>err.getStatus()===403);
+      const next=await enrollment.issueProof(mx);
       await assert.rejects(enrollment.redeem(next.code));
       const nextChallenge=await proof.begin(audience,next.code,other.wire);
       await db.pool.query("UPDATE hb_device_proof_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[X.ownerId]);
@@ -333,15 +341,20 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const rotated=await proof.redeem(audience,next.code,other.wire,other.signature(rotation));
       assert.notEqual(rotated.deviceId,success[0].value.deviceId);
       assert.equal((await keys(X)).rows[0].public_key,other.wire);
-      const pending=await enrollment.issue(mx);
+      const pending=await enrollment.issueProof(mx);
       await proof.begin(audience,pending.code,k.wire);
       await enrollment.revoke(mx);
       assert.equal((await keys(X)).rowCount,0);
       assert.equal((await challenges(X)).rowCount,0);
       await assert.rejects(proof.begin(audience,pending.code,k.wire));
+      // Revoking proof enrollment is an explicit owner reset; legacy is not
+      // a fallback for a previously issued proof-only invitation.
+      const reset=await enrollment.issue(mx);
+      await assert.rejects(proof.begin(audience,reset.code,k.wire));
+      await enrollment.revoke(mx);
       const yChallenge=await proof.begin(audience,duplicate.code,k.wire);
       await proof.redeem(audience,duplicate.code,k.wire,k.signature(yChallenge));
-      await proof.begin(audience,(await enrollment.issue(my)).code,other.wire);
+      await proof.begin(audience,(await enrollment.issueProof(my)).code,other.wire);
       await req('DELETE','/v1/health/records',Y.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
       assert.equal((await keys(Y)).rowCount,0);
       assert.equal((await challenges(Y)).rowCount,0);
@@ -530,6 +543,8 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     assert.equal(table.rows[0].device,null);
     const {PrivateDeviceProofEnrollment}=require('../dist/private-device-proof-enrollment');
     await assert.rejects(new PrivateDeviceProofEnrollment(app.get(Database)).begin('https://mcp.example.test/mcp/private','invalid','invalid'),err=>err.getStatus()===403);
+    const {PrivateDeviceEnrollment:PreviewEnrollment}=require('../dist/private-device-enrollment');
+    await assert.rejects(new PreviewEnrollment(app.get(Database)).issueProof('Bearer '+manage),err=>err.getStatus()===403);
     const token=await req('POST','/v1/tokens',manage,{scope:'upload',label:'Synthetic preview',metrics:example.selectedMetrics,expiresAt:new Date(Date.now()+3600000).toISOString()},201);
     const nonFixture=clone();nonFixture.records[0].value=351;
     await req('POST','/v1/health/sync',token.token,nonFixture,403);
