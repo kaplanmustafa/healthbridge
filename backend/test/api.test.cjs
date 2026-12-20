@@ -58,6 +58,8 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     assert.equal((await fetch(base+'/mcp/private')).status,404);
     assert.equal((await fetch(base+'/.well-known/oauth-protected-resource/mcp/private')).status,404);
     await req('POST','/v1/private/pairing/begin',A.token,{},404);
+    await req('POST','/v1/private/pairing/enrollment/status',A.token,{},404);
+    await req('POST','/v1/private/pairing/consent/status',A.token,{},404);
     const expiry=new Date(Date.now()+86400000).toISOString();
     const issue=(owner,scope,metrics)=>req('POST','/v1/tokens',owner.token,{scope,label:'Synthetic test',metrics,expiresAt:expiry},201);
     const uploadA=await issue(A,'upload',example.selectedMetrics);
@@ -316,6 +318,52 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await assert.rejects(authorized(),err=>err.getStatus()===403);
       await grant(); // Restore the setup expected by the owner-erasure test below.
     });
+    await t.test('management status isolates owners, omits credentials and distinguishes device from read consent',async()=>{
+      const C=await db.createUser(),D=await db.createUser();
+      const mc='Bearer '+C.token,md='Bearer '+D.token;
+      const emptyDevice={invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null};
+      const emptyConsent={activeGrantCount:0,nextExpiryAt:null};
+      assert.deepEqual(await enrollment.status(mc),emptyDevice);
+      assert.deepEqual(await consent.status(mc),emptyConsent);
+      await assert.rejects(enrollment.status('Bearer '+uploadA.token),e=>e.getStatus()===403);
+      await assert.rejects(consent.status('Bearer '+readA.token),e=>e.getStatus()===403);
+
+      const invitation=await enrollment.issue(mc);
+      assert.deepEqual(await enrollment.status(mc),{...emptyDevice,invitationExpiresAt:invitation.expiresAt});
+      assert.deepEqual(await enrollment.status(md),emptyDevice);
+      const session=await enrollment.redeem(invitation.code);
+      const sc='Bearer '+session.token;
+      await assert.rejects(enrollment.status(sc),e=>e.getStatus()===401);
+      await assert.rejects(consent.status(sc),e=>e.getStatus()===401);
+      assert.deepEqual(await enrollment.status(mc),{...emptyDevice,pairingSessionExpiresAt:session.expiresAt});
+
+      const pending=await pair(sc,{...identity,subject:'synthetic-status-C'});
+      assert.deepEqual(await enrollment.status(mc),{...emptyDevice,
+        pairingSessionExpiresAt:session.expiresAt,pendingPairingExpiresAt:pending.expiresAt});
+      assert.deepEqual(await consent.status(mc),emptyConsent);
+      await consent.confirmPairing(sc,pending.id,pending.proof,approval);
+      assert.deepEqual(await enrollment.status(mc),{...emptyDevice,pairingSessionExpiresAt:session.expiresAt});
+      assert.deepEqual(await consent.status(mc),{activeGrantCount:1,nextExpiryAt:new Date(expiry)});
+      assert.deepEqual(await consent.status(md),emptyConsent);
+
+      await enrollment.revoke(mc);
+      assert.deepEqual(await enrollment.status(mc),emptyDevice);
+      assert.deepEqual(await consent.status(mc),{activeGrantCount:1,nextExpiryAt:new Date(expiry)});
+      await consent.revokeAll(mc);
+      assert.deepEqual(await consent.status(mc),emptyConsent);
+
+      await enrollment.issue(mc);
+      await db.pool.query("UPDATE hb_device_enrollment SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[C.ownerId]);
+      assert.deepEqual(await enrollment.status(mc),emptyDevice);
+      await enrollment.redeem((await enrollment.issue(mc)).code);
+      await pair(mc,{...identity,subject:'synthetic-status-C'});
+      await db.pool.query("UPDATE hb_pairing_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[C.ownerId]);
+      await db.pool.query("UPDATE hb_mcp_pairings SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[C.ownerId]);
+      assert.deepEqual(await enrollment.status(mc),emptyDevice);
+      await grant(mc,{...identity,subject:'synthetic-status-C'});
+      await db.pool.query("UPDATE hb_mcp_read_grants SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[C.ownerId]);
+      assert.deepEqual(await consent.status(mc),emptyConsent);
+    });
     await t.test('token listings never reveal keys; revoke and delete owner data',async()=>{
       const list=await req('GET','/v1/tokens',A.token,undefined,200);
       assert.ok(!JSON.stringify(list).includes(uploadA.token));
@@ -383,6 +431,8 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     assert.deepEqual(await req('GET','/livez',null,undefined,200),{status:'ok',mode:'synthetic-preview'});
     await req('GET','/v1/tokens',null,undefined,401);
     await req('POST','/v1/private/pairing/begin',manage,{},404);
+    await req('POST','/v1/private/pairing/enrollment/status',manage,{},404);
+    await req('POST','/v1/private/pairing/consent/status',manage,{},404);
     assert.equal((await fetch(base+'/mcp/private')).status,404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
     const {StreamableHTTPClientTransport}=require('@modelcontextprotocol/sdk/client/streamableHttp.js');
@@ -475,6 +525,12 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
       assert.equal(r.headers.get('cache-control'),'no-store');
       return r.json();
     };
+    await req('enrollment/status',undefined,{},401);
+    await req('enrollment/status',owner.token,{owner_id:owner.ownerId},400);
+    await req('consent/status',owner.token,{},403,{Origin:'https://evil.example'});
+    assert.deepEqual(await req('enrollment/status',owner.token,{},201),
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
+    assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
     await req('begin',undefined,{},401);
     await req('begin',owner.token,{owner_id:owner.ownerId},400);
     await req('begin',owner.token,{},403,{Origin:'https://evil.example'});
@@ -484,12 +540,21 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
     await req('claim',undefined,{code:p.code},401);
     await req('confirm',owner.token,{id:p.id,proof:p.code,consent:{confirm:'ALLOW_CHATGPT_HEALTH_READ',version:'chatgpt-health-read-v1',metrics:['steps'],from:'2025-12-31T21:00:00Z',to:'2026-01-01T21:00:00Z',expiresAt:new Date(Date.now()+86400000).toISOString()}},403);
     const invite=await req('enrollment/issue',owner.token,{},201);
+    const invitationStatus=await req('enrollment/status',owner.token,{},201);
+    assert.equal(invitationStatus.invitationExpiresAt,invite.expiresAt);
     const session=await req('enrollment/redeem',undefined,{code:invite.code},201);
     assert.equal(session.scope,'pairing-only');
     await req('enrollment/redeem',undefined,{code:invite.code},401);
     await req('enrollment/issue',session.token,{},401);
+    await req('enrollment/status',session.token,{},401);
+    await req('consent/status',session.token,{},401);
+    const activeStatus=await req('enrollment/status',owner.token,{},201);
+    assert.equal(activeStatus.pairingSessionExpiresAt,session.expiresAt);
+    assert.equal(activeStatus.invitationExpiresAt,null);
     await req('begin',session.token,{},201);
     await req('enrollment/revoke',owner.token,{},201);
+    assert.deepEqual(await req('enrollment/status',owner.token,{},201),
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
     await req('begin',session.token,{},401);
     await req('cancel',owner.token,{},201);
     await req('revoke',owner.token,{},201);
