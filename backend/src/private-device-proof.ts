@@ -95,3 +95,62 @@ export function verifyDeviceEnrollmentProof(
       {key:device.key,dsaEncoding:'ieee-p1363'},decode(signature,64));
   } catch {return false;}
 }
+
+/**
+ * First narrow post-registration proof: authorize a single pairing-begin action
+ * with no request payload. Distinct from invitation enrollment; no bearer,
+ * read/upload permission, or consent is granted by this primitive.
+ */
+export const DEVICE_ACTION_PROOF_TTL_MS = 60 * 1000;
+const actionDomain='healthbridge.private-device-action.v1';
+const pairingBegin='pairing.begin';
+export type DeviceActionChallenge=Readonly<{
+  audience:string;
+  deviceId:string;
+  action:typeof pairingBegin;
+  nonce:string;
+  publicKeyHash:string;
+  expiresAt:number;
+}>;
+
+function registeredId(value:unknown):string{
+  // Enrollment creates a random UUID v4; accept its canonical form only.
+  if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value))
+    throw new Error('Invalid device action proof');
+  return value;
+}
+
+// The audience, device ID and key must come from trusted config and a live
+// server-side registration lookup, not a key or owner supplied by the client.
+export function createDeviceActionChallenge(expectedAudience:string,registeredDeviceId:unknown,
+  registeredPublicKey:unknown,now=Date.now()):DeviceActionChallenge{
+  if(!time(now)||!time(now+DEVICE_ACTION_PROOF_TTL_MS))throw new Error('Invalid device action proof');
+  return {audience:audience(expectedAudience),deviceId:registeredId(registeredDeviceId),
+    action:pairingBegin,nonce:randomBytes(32).toString('base64url'),
+    publicKeyHash:deviceKey(registeredPublicKey).hash.toString('base64url'),expiresAt:now+DEVICE_ACTION_PROOF_TTL_MS};
+}
+export function deviceActionTranscript(challenge:DeviceActionChallenge):Buffer{
+  audience(challenge.audience);
+  registeredId(challenge.deviceId);
+  if(challenge.action!==pairingBegin||!time(challenge.expiresAt))throw new Error('Invalid device action proof');
+  decode(challenge.nonce,32);
+  decode(challenge.publicKeyHash,32);
+  return Buffer.from([actionDomain,challenge.audience,challenge.deviceId,challenge.action,challenge.nonce,
+    challenge.publicKeyHash,String(challenge.expiresAt)].join('\n'),'utf8');
+}
+
+// Before using this verifier, lock the owner, re-read the current registration,
+// retrieve the server-retained challenge and atomically consume it in the same
+// transaction as the exact empty-body pairing-begin operation. Revocation,
+// rotation and replay prevention are database responsibilities. No route calls it.
+export function verifyDeviceActionProof(challenge:DeviceActionChallenge,expectedAudience:string,
+  registeredDeviceId:unknown,registeredPublicKey:unknown,signature:unknown,now=Date.now()):boolean{
+  try{
+    if(!time(now)||!time(challenge.expiresAt)||challenge.expiresAt<=now||
+      challenge.expiresAt-now>DEVICE_ACTION_PROOF_TTL_MS||challenge.audience!==audience(expectedAudience)||
+      challenge.deviceId!==registeredId(registeredDeviceId)||challenge.action!==pairingBegin)return false;
+    const device=deviceKey(registeredPublicKey);
+    if(!timingSafeEqual(decode(challenge.publicKeyHash,32),device.hash))return false;
+    return verify('sha256',deviceActionTranscript(challenge),{key:device.key,dsaEncoding:'ieee-p1363'},decode(signature,64));
+  }catch{return false;}
+}
