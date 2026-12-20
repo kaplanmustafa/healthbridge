@@ -112,3 +112,103 @@ struct PrivateReadConsentDraft {
         confirmedRequest = nil
     }
 }
+
+
+/// Synthetic enrollment rehearsal. No user-entered codes, network calls, HealthKit,
+/// persistence or production grants. Uses the same short-lived session and consent
+/// models as the private client, and never exposes even the fixture token in the UI.
+struct PrivateEnrollmentRehearsal {
+    enum Stage: Equatable {
+        case idle, invited, enrolled, consenting, approved, expired
+    }
+
+    private(set) var stage: Stage = .idle
+    private(set) var draft = PrivateReadConsentDraft()
+    private var session = PrivatePairingSessionState()
+    private var deadline: Date?
+
+    mutating func issue(now: Date = Date()) {
+        reset()
+        deadline = now.addingTimeInterval(600)
+        stage = .invited
+    }
+
+    mutating func redeem(now: Date = Date()) {
+        refresh(now: now)
+        guard stage == .invited else { return }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let fixture = PrivatePairingClient.SessionReceipt(
+            token: "hbp_" + String(repeating: "s", count: 43),
+            scope: "pairing-only",
+            expiresAt: formatter.string(from: now.addingTimeInterval(900)))
+        let attempt = session.start()
+        session.complete(attempt, receipt: fixture, now: now)
+        guard session.usableToken(now: now) != nil else { expire(); return }
+        deadline = nil // Invitation is consumed; never reusable.
+        stage = .enrolled
+    }
+
+    mutating func claim(now: Date = Date()) {
+        refresh(now: now)
+        guard stage == .enrolled else { return }
+        deadline = now.addingTimeInterval(600)
+        draft = PrivateReadConsentDraft()
+        stage = .consenting
+    }
+
+    mutating func setMetric(_ metric: PrivateReadMetric, enabled: Bool) {
+        guard stage == .consenting else { return }
+        draft.setMetric(metric, enabled: enabled)
+    }
+
+    mutating func setRangeDays(_ days: Int) {
+        guard stage == .consenting else { return }
+        draft.setRangeDays(days)
+    }
+
+    mutating func setExpiryDays(_ days: Int) {
+        guard stage == .consenting else { return }
+        draft.setExpiryDays(days)
+    }
+
+    mutating func setAccepted(_ accepted: Bool) {
+        guard stage == .consenting else { return }
+        draft.setAccepted(accepted)
+    }
+
+    mutating func approve(now: Date = Date()) throws {
+        refresh(now: now)
+        guard stage == .consenting else { throw PrivateReadConsentError.missingConsent }
+        try draft.confirm(now: now)
+        session.cancel()
+        deadline = nil
+        stage = .approved // Local rehearsal only; no server grant.
+    }
+
+    mutating func refresh(now: Date = Date()) {
+        switch stage {
+        case .invited:
+            guard let deadline, deadline > now else { expire(); return }
+        case .enrolled, .consenting:
+            guard session.usableToken(now: now) != nil else { expire(); return }
+            if stage == .consenting {
+                guard let deadline, deadline > now else { expire(); return }
+            }
+        default:
+            break
+        }
+    }
+
+    mutating func reset() {
+        session.cancel()
+        draft = PrivateReadConsentDraft()
+        deadline = nil
+        stage = .idle
+    }
+
+    private mutating func expire() {
+        reset()
+        stage = .expired
+    }
+}
