@@ -77,6 +77,72 @@ final class ExportTests: XCTestCase {
     }
     #endif
 
+    func testRegisteredDeviceActionNodeFixtureVerifiesWithCryptoKit() throws {
+        // Public-only fictional vector generated and verified by the backend.
+        let challenge = PrivateDeviceActionChallenge(
+            audience: "https://private.example.test/mcp/private", deviceId: "43fd21fa-4e08-4f0f-b814-c352e3f84b53",
+            action: "pairing.begin", nonce: "KYwLpR-HCW_oE12LpzPmYXp81B-gnOLkMmj82hsCT3o",
+            publicKeyHash: "XbsapYYinSpHb8X68YzvDiM-rUAviztlQT53tD25Das", expiresAt: 1700000060000)
+        let publicBytes = try PrivateDeviceProofChallenge.decode("BEEW3FuiaY6p30VD0mepT6N0WYbLBB4xqUgAnjASrkpZuORhxrAGz07HB6TPherN15NczoiY3rjE8GnHjbyTrxg", count: 65)
+        let signatureBytes = try PrivateDeviceProofChallenge.decode("-vKFWbnxW3tFq-xv4KvJeR8htILwLDjujt2hwgx0A6L2zhCYoqp081_ionm3F0TvUgb8e9ibjVY3cyZQQoGNFA", count: 64)
+        let transcript = try challenge.validatedTranscript(expectedAudience: challenge.audience,
+            registeredDeviceId: challenge.deviceId, publicKey: publicBytes,
+            now: Date(timeIntervalSince1970: 1_700_000_000))
+        let key = try P256.Signing.PublicKey(x963Representation: publicBytes)
+        let signature = try P256.Signing.ECDSASignature(rawRepresentation: signatureBytes)
+        XCTAssertTrue(key.isValidSignature(signature, for: transcript))
+        XCTAssertFalse(key.isValidSignature(signature, for: transcript + Data([0])))
+    }
+
+    #if DEBUG
+    func testRegisteredDeviceActionSignerUsesEnrolledKeyAndRejectsWrongAction() throws {
+        let signer = PrivateDeviceProofSigner.synthetic(), other = PrivateDeviceProofSigner.synthetic()
+        let audience = "https://private.example.test/mcp/private"
+        let deviceId = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let otherId = "e92d382f-601a-43b5-9c5d-f6ee22a614ac"
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let nonce = PrivateDeviceProofChallenge.base64URL(Data(repeating: 9, count: 32))
+        let hash = PrivateDeviceProofChallenge.hash(signer.publicKey)
+        let challenge = PrivateDeviceActionChallenge(audience: audience, deviceId: deviceId,
+            action: "pairing.begin", nonce: nonce, publicKeyHash: hash, expiresAt: 1_700_000_060_000)
+        let signed = try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
+            registeredDeviceId: deviceId, now: now)
+        let bytes = try PrivateDeviceProofChallenge.decode(signed, count: 64)
+        let key = try P256.Signing.PublicKey(x963Representation: signer.publicKey)
+        let signature = try P256.Signing.ECDSASignature(rawRepresentation: bytes)
+        let transcript = try challenge.validatedTranscript(expectedAudience: audience,
+            registeredDeviceId: deviceId, publicKey: signer.publicKey, now: now)
+        XCTAssertTrue(key.isValidSignature(signature, for: transcript))
+        XCTAssertThrowsError(try signer.signPairingBegin(challenge: challenge,
+            expectedAudience: "https://other.example.test/mcp/private", registeredDeviceId: deviceId, now: now))
+        XCTAssertThrowsError(try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
+            registeredDeviceId: otherId, now: now))
+        XCTAssertThrowsError(try other.signPairingBegin(challenge: challenge, expectedAudience: audience,
+            registeredDeviceId: deviceId, now: now))
+        XCTAssertThrowsError(try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
+            registeredDeviceId: deviceId, now: now.addingTimeInterval(60)))
+        XCTAssertThrowsError(try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
+            registeredDeviceId: deviceId, now: now.addingTimeInterval(-1)))
+        for (id, action, n) in [(deviceId, "pairing.confirm", nonce),
+                                (deviceId, "pairing.begin", nonce + "\n"),
+                                (deviceId.uppercased(), "pairing.begin", nonce),
+                                ("43fd21fa-4e08-1f0f-b814-c352e3f84b53", "pairing.begin", nonce)] {
+            let changed = PrivateDeviceActionChallenge(audience: audience, deviceId: id, action: action,
+                nonce: n, publicKeyHash: hash, expiresAt: challenge.expiresAt)
+            XCTAssertThrowsError(try signer.signPairingBegin(challenge: changed, expectedAudience: audience,
+                registeredDeviceId: id, now: now))
+        }
+        let code = PrivateDeviceProofChallenge.base64URL(Data(repeating: 1, count: 32))
+        let enrollment = PrivateDeviceProofChallenge(audience: audience, nonce: nonce,
+            invitationHash: PrivateDeviceProofChallenge.hash(Data(code.utf8)), publicKeyHash: hash,
+            expiresAt: challenge.expiresAt)
+        let enrollmentSignature = try signer.sign(challenge: enrollment, expectedAudience: audience,
+            invitationCode: code, now: now)
+        let enrollmentBytes = try PrivateDeviceProofChallenge.decode(enrollmentSignature, count: 64)
+        XCTAssertFalse(key.isValidSignature(try P256.Signing.ECDSASignature(rawRepresentation: enrollmentBytes), for: transcript))
+    }
+    #endif
+
     func testPrivateReadConsentMatchesBackendContract() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let start = now.addingTimeInterval(-7 * 86400)
