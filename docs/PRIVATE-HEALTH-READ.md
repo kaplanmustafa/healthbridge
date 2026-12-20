@@ -63,3 +63,5 @@ All items below are release blockers until evidence is recorded. Do not enable e
 Rollback planning: disable private MCP and pairing access, revoke affected grants and device sessions through the trusted management path, verify denied reads, and investigate without exporting health payloads or credentials. Disabling an endpoint alone does not erase stored data or retract previously transferred information.
 
 The local SwiftUI pairing preview uses only generated fictional credentials and does not implement trusted enrollment or production consent. A successful preview or CI run is not evidence of production readiness.
+
+The DEBUG-only local enrollment rehearsal now exercises invitation consumption, the 15-minute pairing-only session, the 10-minute pairing deadline, explicit scope approval, cancellation and background reset. It uses a fixed fictional token in memory, accepts no real invitation or credential, and has no network or HealthKit calls. Its deterministic unit tests cover expiration boundaries, invalid transitions, single-use approval and scope changes. Trusted owner invitation handoff and actual device enrollment remain release gates.
