@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Test TestFlight provenance guard with synthetic responses
+        run: bash .github/scripts/test-verify-testflight-ci.sh
       - name: Select available iPhone simulator
         id: simulator
         shell: bash

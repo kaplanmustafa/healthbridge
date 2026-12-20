@@ -8,6 +8,7 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: healthbridge-testflight
   cancel-in-progress: false
@@ -34,6 +35,11 @@ jobs:
             echo "::error::Expected verified main SHA does not match this run; refusing to sign"
             exit 1
           fi
+      - name: Verify successful CI on exact main commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/verify-testflight-ci.sh
       - name: Verify signing prerequisites and upload internal build
         shell: bash
         env:

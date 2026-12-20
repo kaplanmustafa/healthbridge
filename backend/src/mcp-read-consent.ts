@@ -80,6 +80,15 @@ async function writeGrant(c:PoolClient,owner:string,ids:string[],consent:ReturnT
     WHERE hb_mcp_read_grants.owner_id=EXCLUDED.owner_id`,[owner,...ids,m,a,b,e,CONSENT_VERSION]);
   if(r.rowCount!==1)throw new ConflictException('Identity already linked or consent expired');
 }
+// Internal transaction helper. Call only after authenticating the exact
+// pairing-begin operation and locking/rechecking the owning account.
+export async function beginPairingForLockedOwner(c:PoolClient,owner:string){
+  enabled();
+  await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[owner]);
+  const id=randomUUID(),code=randomBytes(32).toString('base64url');
+  const {rows}=await c.query<{expires_at:Date}>("INSERT INTO hb_mcp_pairings(id,owner_id,code_hash,expires_at) VALUES($1,$2,$3,clock_timestamp()+interval '10 minutes') RETURNING expires_at",[id,owner,secretHash(code)]);
+  return {id,code,expiresAt:rows[0].expires_at};
+}
 export class McpReadConsent {
   constructor(private readonly db:Database){}
   // Internal only: proof of both identities must be established by trusted adapters.
@@ -87,11 +96,7 @@ export class McpReadConsent {
   async beginPairing(managementAuth:unknown) {
     enabled();
     return authorizedPairing(this.db,managementAuth,async(c,g)=>{
-      // One active pairing per owner. Remove expired or cancelled challenges.
-      await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
-      const id=randomUUID(),code=randomBytes(32).toString('base64url');
-      const {rows}=await c.query("INSERT INTO hb_mcp_pairings(id,owner_id,code_hash,expires_at) VALUES($1,$2,$3,clock_timestamp()+interval '10 minutes') RETURNING expires_at",[id,g.owner_id,secretHash(code)]);
-      return {id,code,expiresAt:rows[0].expires_at};
+      return beginPairingForLockedOwner(c,g.owner_id);
     });
   }
   // OAuth claimant receives a separate one-time proof. Claiming alone never grants data access.
