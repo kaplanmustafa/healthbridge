@@ -27,23 +27,23 @@ struct MainView: View {
                     .navigationTitle("HealthBridge")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Ana sayfa", systemImage: "house") }
+            .tabItem { Label("Home", systemImage: "house") }
             .tag(Tab.export)
 
             NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
-                    .navigationTitle("Bağlantılar")
+                    .navigationTitle("Connections")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Bağlantılar", systemImage: "link") }
+            .tabItem { Label("Connections", systemImage: "link") }
             .tag(Tab.integration)
 
             NavigationStack {
                 PrivacyScreen(model: model)
-                    .navigationTitle("Ayarlar")
+                    .navigationTitle("Settings")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Ayarlar", systemImage: "gearshape") }
+            .tabItem { Label("Settings", systemImage: "gearshape") }
             .tag(Tab.settings)
         }
         .tint(brand)
@@ -58,7 +58,7 @@ struct MainView: View {
             get: { model.alert != nil },
             set: { if !$0 { model.alert = nil } }
         )) {
-            Button("Tamam", role: .cancel) { model.alert = nil }
+            Button("OK", role: .cancel) { model.alert = nil }
         } message: { Text(model.alert ?? "") }
         .sheet(item: $model.sharedFile) { file in
             ShareSheet(url: file.url) {
@@ -106,13 +106,17 @@ private struct HomeScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "heart.text.square.fill")
                         .font(.largeTitle).foregroundStyle(brand)
-                    Text("Sağlık verilerin, senin kontrolünde.").font(.title2.bold())
-                    Label("ChatGPT erişimi henüz açık değil", systemImage: "lock.shield")
+                        .accessibilityHidden(true)
+                    Text("Your health data, under your control.")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label("ChatGPT access is not available yet", systemImage: "lock.shield")
                         .font(.subheadline)
-                    Text("Güvenli bağlantı hazır olduğunda paylaşım izinlerini yönetebileceksin.")
+                    Text("You’ll be able to manage sharing permissions when the secure connection is ready.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button(action: openIntegration) {
-                        Label("Bağlantıları yönet", systemImage: "link")
+                        Label("Manage connections", systemImage: "link")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -120,19 +124,19 @@ private struct HomeScreen: View {
                 .cardStyle()
                 AutomaticSyncPanel(model: model, sync: model.autoSync)
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Sağlık verileri", icon: "heart")
+                    sectionTitle("Health data", icon: "heart")
                     NavigationLink {
                         ExportScreen(model: model, openIntegration: openIntegration)
-                            .navigationTitle("Manuel aktarım")
+                            .navigationTitle("Manual export")
                     } label: {
-                        Label("Verileri seç ve aktar", systemImage: "square.and.arrow.up")
+                        Label("Select and export data", systemImage: "square.and.arrow.up")
                     }
                     Divider()
                     NavigationLink {
                         SummaryScreen(model: model.summary)
-                            .navigationTitle("Sağlık özeti")
+                            .navigationTitle("Health summary")
                     } label: {
-                        Label("Sağlık özetini görüntüle", systemImage: "chart.bar.xaxis")
+                        Label("View health summary", systemImage: "chart.bar.xaxis")
                     }
                 }
                 .cardStyle()
@@ -196,7 +200,7 @@ private struct ExportScreen: View {
         }
         .foregroundStyle(.white)
         .padding(22)
-        .background(LinearGradient(colors: [brand, Color(red: 0.06, green: 0.29, blue: 0.39)],
+        .background(LinearGradient(colors: [Color(red: 0.02, green: 0.36, blue: 0.26), Color(red: 0.06, green: 0.29, blue: 0.39)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 24))
     }
@@ -392,13 +396,13 @@ private struct IntegrationScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "arrow.up.right.circle.fill")
                         .font(.system(size: 34)).foregroundStyle(brand)
-                    Text("Yapay zekâ bağlantıları").font(.title2.bold())
-                    Text("ChatGPT için güvenli bağlantı henüz hazır değil. Mevcut manuel aktarım seçeneklerini gelişmiş ayarlardan kullanabilirsin.")
+                    Text("AI connections").font(.title2.bold())
+                    Text("The secure ChatGPT connection is not ready yet. Existing manual transfer options are available in advanced settings.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .cardStyle()
 
-                DisclosureGroup("Gelişmiş bağlantı seçenekleri", isExpanded: $showAdvanced) {
+                DisclosureGroup("Advanced connection options", isExpanded: $showAdvanced) {
                 VStack(alignment: .leading, spacing: HBDesign.spacing) {
                 CloudPreviewPanel()
                 #if DEBUG || HEALTHBRIDGE_INTERNAL_TESTFLIGHT
@@ -457,9 +461,9 @@ private struct IntegrationScreen: View {
                         .disabled(!model.ready || !model.consent || (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                         if model.busy { ProgressView() }
                     } else {
-                        Text("Henüz aktarılmaya hazır kayıt yok. Ana sayfadan Verileri seç ve aktar ekranını aç.")
+                        Text("No data is ready to transfer. Open Select and export data from Home first.")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Ana sayfaya dön", action: openExport)
+                        Button("Return to Home", action: openExport)
                             .buttonStyle(.bordered)
                     }
                     if let status = model.apiStatus {
@@ -523,13 +527,13 @@ private struct PrivacyScreen: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Görünüm", icon: "moon")
-                    Picker("Tema", selection: $appearance) {
-                        Text("Koyu").tag("dark")
-                        Text("Açık").tag("light")
-                        Text("Sistem").tag("system")
+                    sectionTitle("Appearance", icon: "moon")
+                    Picker("Theme", selection: $appearance) {
+                        Text("Dark").tag("dark")
+                        Text("Light").tag("light")
+                        Text("System").tag("system")
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                 }
                 .cardStyle()
 
@@ -562,10 +566,11 @@ private struct PrivacyScreen: View {
     }
 }
 
-private func sectionTitle(_ title: String, icon: String) -> some View {
+private func sectionTitle(_ title: LocalizedStringKey, icon: String) -> some View {
     Label(title, systemImage: icon)
         .font(.headline)
         .foregroundStyle(.primary)
+        .accessibilityAddTraits(.isHeader)
 }
 
 private extension View {
