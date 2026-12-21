@@ -10,6 +10,30 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const close=server=>new Promise(resolve=>server.close(resolve));
 const origin=server=>'http://127.0.0.1:'+server.address().port;
 
+// Check the entire denied response, not substrings that can occur in an ephemeral port.
+function assertAnonymousToolDenial(result, resource) {
+  const url = new URL(resource);
+  const metadata = new URL('/.well-known/oauth-protected-resource' + url.pathname, url.origin);
+  assert.deepEqual(result, {
+    isError: true,
+    content: [{ type: 'text', text: 'Authentication required for synthetic preview.' }],
+    _meta: { 'mcp/www_authenticate': [`Bearer resource_metadata="${metadata.href}", error="invalid_token", error_description="Sign in to the synthetic preview"`] },
+  });
+}
+
+test('anonymous tool denial accepts numeric metadata ports but rejects any additional data', () => {
+  const resource = 'http://127.0.0.1:43501/mcp/auth-preview';
+  const denial = {
+    isError: true,
+    content: [{ type: 'text', text: 'Authentication required for synthetic preview.' }],
+    _meta: { 'mcp/www_authenticate': ['Bearer resource_metadata="http://127.0.0.1:43501/.well-known/oauth-protected-resource/mcp/auth-preview", error="invalid_token", error_description="Sign in to the synthetic preview"'] },
+  };
+  assertAnonymousToolDenial(denial, resource);
+  assert.throws(() => assertAnonymousToolDenial({ ...denial, structuredContent: { records: [{ value: 350 }] } }, resource), assert.AssertionError);
+  assert.throws(() => assertAnonymousToolDenial({ ...denial, content: [...denial.content, { type: 'text', text: '{"value":350}' }] }, resource), assert.AssertionError);
+  assert.throws(() => assertAnonymousToolDenial({ ...denial, _meta: { ...denial._meta, records: [{ value: 350 }] } }, resource), assert.AssertionError);
+});
+
 test('OAuth preview is disabled by default and cannot enable real-data mode',()=>{
   const old={...process.env};
   try{
@@ -67,7 +91,7 @@ test('OAuth SDK allows anonymous tool discovery but rejects anonymous calls, for
       await publicClient.connect(new StreamableHTTPClientTransport(new URL(resource)));
       const {tools}=await publicClient.listTools();assert.equal(tools.length,3);
       for(const t of tools){assert.deepEqual(t._meta.securitySchemes,[{type:'oauth2',scopes:['openid']}]);}
-      for(const t of tools){const result=await publicClient.callTool({name:t.name,arguments:t.name.endsWith('records')?{metric:'steps'}:{}});assert.equal(result.isError,true);assert.match(result._meta['mcp/www_authenticate'][0],/resource_metadata/);assert.equal(result.structuredContent,undefined);assert.ok(!JSON.stringify(result).includes('350'));}
+      for(const t of tools){const result=await publicClient.callTool({name:t.name,arguments:t.name.endsWith('records')?{metric:'steps'}:{}});assertAnonymousToolDenial(result,resource);}
     }finally{await publicClient.close();}
     const metadata=await fetch(origin(server)+'/.well-known/oauth-protected-resource/mcp/auth-preview');assert.equal(metadata.status,200);const meta=await metadata.json();assert.equal(meta.resource,resource);assert.deepEqual(meta.authorization_servers,[issuer]);
     for(const token of [make({},wrongKey),make({exp:Math.floor(Date.now()/1000)-10}),make({exp:undefined}),make({iss:issuer+'/other'}),make({aud:'https://wrong.example/mcp'}),make({aud:[resource,'https://wrong.example/mcp']}),make({sub:undefined})]){const r=await call(token);assert.equal(r.status,401,await r.text());}
