@@ -208,23 +208,26 @@ struct AutomaticSyncPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Otomatik API aktarımı", systemImage: "arrow.triangle.2.circlepath")
+            Label("Automatic API transfer", systemImage: "arrow.triangle.2.circlepath")
                 .font(.headline)
             Text("Son 48 saatin kayıtları, yalnızca onayladığın HTTPS sağlık hizmetine tekrar gönderilir. Alıcı UUID ile tekrarlanan kayıtları tekilleştirmelidir. Daha eski kayıtları manuel aktar; silinen kayıtlar otomatik yansıtılmaz.")
                 .font(.caption).foregroundStyle(.secondary)
 
             if sync.enabled {
-                Label("Etkin", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green).font(.subheadline.weight(.semibold))
-                if let profile = sync.profile {
+                if sync.hasValidLocalProfile {
+                    Label("Local automatic transfer enabled", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green).font(.subheadline.weight(.semibold))
+                } else {
+                    Label("Saved setting; local configuration not yet validated.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.subheadline.weight(.semibold))
+                }
+                if sync.hasValidLocalProfile, let profile = sync.profile {
                     Text("Hedef: \(profile.endpoint)").font(.caption).textSelection(.enabled)
                     DisclosureGroup("Onaylı veri türleri (\(profile.metrics.count))") {
                         ForEach(HealthMetric.allCases.filter { profile.metrics.contains($0) }) { metric in
                             Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                } else {
-                    Text("Kayıtlı izin cihaz açıldığında kontrol edilecek.").font(.caption)
                 }
                 if let last = sync.lastAttempt {
                     Text("Son deneme: \(last.formatted(date: .abbreviated, time: .shortened))").font(.caption)
@@ -232,20 +235,19 @@ struct AutomaticSyncPanel: View {
                 if let success = sync.lastSuccess {
                     Text("Son başarılı HTTP aktarımı: \(success.formatted(date: .abbreviated, time: .shortened))").font(.caption)
                 }
-                if let status = sync.status { Text(status).font(.caption).foregroundStyle(.secondary) }
                 if let warning = sync.scheduleWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
                 Button {
                     Task { await sync.runIfDue(force: true) }
                 } label: {
-                    Label(sync.running ? "Aktarılıyor…" : "Şimdi senkronize et", systemImage: "arrow.clockwise")
+                    Label(sync.running ? "Transferring…" : "Sync now", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sync.running || model.busy)
                 if sync.running { ProgressView() }
-                Button("Otomatik aktarımı durdur", role: .destructive) {
+                Button("Stop automatic transfer", role: .destructive) {
                     accepted = false
                     model.stopAutomaticSync()
                 }
@@ -253,11 +255,11 @@ struct AutomaticSyncPanel: View {
                 Text("Durdurmak gelecekteki gönderimleri iptal eder; başlamış bir HTTP isteği karşı tarafa ulaşmış olabilir.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("Kapalı").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Off").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 if let endpoint = try? EndpointValidator.url(from: model.endpoint) {
                     Text("Hedef: \(endpoint.absoluteString)").font(.caption).textSelection(.enabled)
                 } else {
-                    Text("Önce geçerli bir HTTPS adresi gir.").font(.caption)
+                    Text("Enter a valid HTTPS address first.").font(.caption)
                 }
                 Text("Otomatik aktarım için Bearer anahtarı zorunludur. Aktarım sekmesindeki seçili türler bu izne sabitlenir.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -273,13 +275,16 @@ struct AutomaticSyncPanel: View {
                     accepted = false
                     Task { await model.enableAutomaticSync(consent: consent) }
                 } label: {
-                    Label("Etkinleştir ve ilk aktarımı dene", systemImage: "checkmark.shield")
+                    Label("Enable and try first transfer", systemImage: "checkmark.shield")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!accepted || model.busy || sync.running || model.selected.isEmpty ||
                           model.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                           (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
+            }
+            if let status = sync.status {
+                Text(status.message).font(.caption).foregroundStyle(.secondary)
             }
             Text("Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır.")
                 .font(.caption).foregroundStyle(.secondary)
