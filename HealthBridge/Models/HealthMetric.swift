@@ -16,6 +16,24 @@ enum MetricGroup: String, CaseIterable, Identifiable {
     case reproductive = "Üreme sağlığı"
     case symptoms = "Belirtiler"
     var id: String { rawValue }
+    /// UI only; rawValue and id remain unchanged.
+    var displayTitle: String {
+        switch self {
+        case .activity: return String(localized: "Activity")
+        case .heart: return String(localized: "Heart and breathing")
+        case .sleep: return String(localized: "Sleep")
+        case .body: return String(localized: "Body")
+        case .nutrition: return String(localized: "Nutrition")
+        case .mobility: return String(localized: "Mobility")
+        case .hearing: return String(localized: "Hearing")
+        case .lab: return String(localized: "Tests and measurements")
+        case .environment: return String(localized: "Environment and diving")
+        case .mind: return String(localized: "Mood and mindfulness")
+        case .care: return String(localized: "Personal care")
+        case .reproductive: return String(localized: "Reproductive health")
+        case .symptoms: return String(localized: "Symptoms")
+        }
+    }
     var icon: String {
         switch self {
         case .activity: return "figure.walk"
@@ -99,6 +117,45 @@ enum HealthMetric: String, CaseIterable, Identifiable, Hashable {
         case .abdominalCramps, .bloating, .constipation, .diarrhea, .heartburn, .nausea, .vomiting, .appetiteChanges, .chills, .dizziness, .fainting, .fatigue, .fever, .generalizedBodyAche, .hotFlashes, .chestTightnessOrPain, .coughing, .rapidPoundingOrFlutteringHeartbeat, .shortnessOfBreath, .skippedHeartbeat, .wheezing, .lowerBackPain, .headache, .memoryLapse, .moodChanges, .lossOfSmell, .lossOfTaste, .runnyNose, .soreThroat, .sinusCongestion, .breastPain, .pelvicPain, .vaginalDryness, .acne, .drySkin, .hairLoss, .nightSweats, .sleepChanges, .bladderIncontinence: return .symptoms
         }
     }
+    /// Localized labels for the first set of common metrics. Keep rawValue,
+    /// HealthKit identifiers, unit labels and legacy title independent of locale.
+    var displayTitle: String {
+        switch self {
+        case .steps: return String(localized: "Steps")
+        case .walkingRunningDistance: return String(localized: "Walking and running distance")
+        case .cyclingDistance: return String(localized: "Cycling distance")
+        case .activeEnergy: return String(localized: "Active energy")
+        case .basalEnergy: return String(localized: "Resting energy")
+        case .exerciseTime: return String(localized: "Exercise time")
+        case .flightsClimbed: return String(localized: "Flights climbed")
+        case .workouts: return String(localized: "Workouts")
+        case .heartRate: return String(localized: "Heart rate")
+        case .restingHeartRate: return String(localized: "Resting heart rate")
+        case .walkingHeartRate: return String(localized: "Walking heart rate average")
+        case .hrv: return String(localized: "Heart rate variability (HRV)")
+        case .oxygenSaturation: return String(localized: "Blood oxygen (SpO₂)")
+        case .respiratoryRate: return String(localized: "Respiratory rate")
+        case .systolicPressure: return String(localized: "Systolic blood pressure")
+        case .diastolicPressure: return String(localized: "Diastolic blood pressure")
+        case .vo2Max: return String(localized: "Cardio fitness (VO₂ max)")
+        case .bloodGlucose: return String(localized: "Blood glucose")
+        case .sleep: return String(localized: "Sleep and stages")
+        case .weight: return String(localized: "Weight")
+        case .bodyFat: return String(localized: "Body fat percentage")
+        case .bmi: return String(localized: "Body mass index")
+        case .leanBodyMass: return String(localized: "Lean body mass")
+        case .height: return String(localized: "Height")
+        case .waist: return String(localized: "Waist circumference")
+        case .bodyTemperature: return String(localized: "Body temperature")
+        case .dietaryEnergy: return String(localized: "Dietary energy")
+        case .protein: return String(localized: "Protein")
+        case .carbohydrates: return String(localized: "Carbohydrates")
+        case .fat: return String(localized: "Fat")
+        case .water: return String(localized: "Water")
+        default: return title
+        }
+    }
+
     var title: String {
         switch self {
         case .steps: return "Adım"

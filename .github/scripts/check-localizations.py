@@ -80,8 +80,86 @@ UI_KEYS = [
   "Latest weight",
   "Latest body fat percentage",
   "beats/min",
-  "%lld measurements"
+  "%lld measurements",
+  "On-device processing",
+  "Select, preview and export Apple Health records to a compatible service of your choice.",
+  "Permission request made",
+  "Permission not requested yet",
+  "Date range",
+  "Quick range",
+  "Last 90 days",
+  "Start date",
+  "End date",
+  "Start and end dates are inclusive.",
+  "Data types",
+  "Clear",
+  "Select all",
+  "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.",
+  "Preparing records…",
+  "Prepare data",
+  "Reading Apple Health records…",
+  "Export preview",
+  "Hide types without records",
+  "Show types without records",
+  "These are raw records; overlapping measurements from different sources are retained. Zero records may mean that there are no measurements or read permission was not granted.",
+  "File format",
+  "JSON is recommended for ECG, routes and other series data. Some spreadsheet apps may truncate long cells.",
+  "Share file",
+  "Transfer via API",
+  "Share only with health services you trust and whose processing of your data you accept. The generated file contains sensitive personal information.",
+  "Clear group",
+  "Select entire group",
+  "APIs and structured data",
+  "Excel, Numbers and spreadsheets",
+  "Activity",
+  "Heart and breathing",
+  "Sleep",
+  "Body",
+  "Nutrition",
+  "Mobility",
+  "Hearing",
+  "Tests and measurements",
+  "Environment and diving",
+  "Mood and mindfulness",
+  "Personal care",
+  "Reproductive health",
+  "Symptoms",
+  "Steps",
+  "Walking and running distance",
+  "Cycling distance",
+  "Active energy",
+  "Resting energy",
+  "Exercise time",
+  "Flights climbed",
+  "Workouts",
+  "Heart rate",
+  "Resting heart rate",
+  "Walking heart rate average",
+  "Heart rate variability (HRV)",
+  "Blood oxygen (SpO₂)",
+  "Respiratory rate",
+  "Systolic blood pressure",
+  "Diastolic blood pressure",
+  "Cardio fitness (VO₂ max)",
+  "Blood glucose",
+  "Sleep and stages",
+  "Weight",
+  "Body fat percentage",
+  "Body mass index",
+  "Lean body mass",
+  "Height",
+  "Waist circumference",
+  "Body temperature",
+  "Dietary energy",
+  "Protein",
+  "Carbohydrates",
+  "Fat",
+  "Water",
+  "%lld data types selected",
+  "%lld records",
+  "%lld data types could not be read and were not included."
 ]
+PLURAL_KEYS = ["%lld measurements","%lld data types selected","%lld records","%lld data types could not be read and were not included."]
 PERMISSION_KEYS = {"NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"}
 
 def validate(name, required):
@@ -99,7 +177,7 @@ def validate(name, required):
         entries = data["strings"][key]["localizations"]
         assert set(entries) == LANGUAGES, (name, key, set(entries))
         for lang, value in entries.items():
-            if key == "%lld measurements":
+            if key in PLURAL_KEYS:
                 forms = value["variations"]["plural"]
                 expected = (
                     {"zero", "one", "two", "few", "many", "other"} if lang == "ar"
@@ -119,7 +197,7 @@ def validate(name, required):
 ui = validate("Localizable.xcstrings", UI_KEYS)
 for key in UI_KEYS:
     entry = ui[key]["localizations"]["en"]
-    english = entry["variations"]["plural"]["other"]["stringUnit"] if key == "%lld measurements" else entry["stringUnit"]
+    english = entry["variations"]["plural"]["other"]["stringUnit"] if key in PLURAL_KEYS else entry["stringUnit"]
     assert english["value"] == key
 
 permissions = validate("InfoPlist.xcstrings", PERMISSION_KEYS)

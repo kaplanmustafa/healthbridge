@@ -153,7 +153,6 @@ private struct HomeScreen: View {
 private struct ExportScreen: View {
     @ObservedObject var model: ExportViewModel
     let openIntegration: () -> Void
-    private let ranges = [7, 30, 90]
     @State private var showEmptyMetrics = false
 
     var body: some View {
@@ -179,21 +178,22 @@ private struct ExportScreen: View {
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
-                Label("Yerel işleme", systemImage: "lock.shield")
+                Label("On-device processing", systemImage: "lock.shield")
                     .font(.caption.weight(.semibold))
                     .padding(8)
                     .background(.white.opacity(0.15), in: Capsule())
             }
-            Text("Sağlık verilerin,\nsenin kontrolünde.")
+            Text("Your health data, under your control.")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Apple Sağlık kayıtlarını seç, önizle ve istediğin uyumlu hizmete aktar.")
+            Text("Select, preview and export Apple Health records to a compatible service of your choice.")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.88))
-            HStack {
-                Text("\(model.selected.count) veri türü seçili")
-                Spacer()
-                Text(model.permissionRequested ? "İzin isteği yapıldı" : "İzin henüz istenmedi")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(model.selected.count) data types selected")
+                Text(model.permissionRequested
+                     ? String(localized: "Permission request made")
+                     : String(localized: "Permission not requested yet"))
             }
             .font(.caption.weight(.medium))
             .padding(.top, 4)
@@ -207,18 +207,17 @@ private struct ExportScreen: View {
 
     private var dates: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("Tarih aralığı", icon: "calendar")
-            HStack(spacing: 8) {
-                ForEach(ranges, id: \.self) { days in
-                    Button("Son \(days) gün") { model.setRange(days: days) }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                }
+            sectionTitle("Date range", icon: "calendar")
+            Menu("Quick range") {
+                Button("Last 7 days") { model.setRange(days: 7) }
+                Button("Last 30 days") { model.setRange(days: 30) }
+                Button("Last 90 days") { model.setRange(days: 90) }
             }
-            DatePicker("Başlangıç", selection: $model.startDate, in: ...Date(), displayedComponents: .date)
+            .buttonStyle(.bordered)
+            DatePicker("Start date", selection: $model.startDate, in: ...Date(), displayedComponents: .date)
             Divider()
-            DatePicker("Bitiş", selection: $model.endDate, in: ...Date(), displayedComponents: .date)
-            Text("Başlangıç ve bitiş günleri dahildir.")
+            DatePicker("End date", selection: $model.endDate, in: ...Date(), displayedComponents: .date)
+            Text("Start and end dates are inclusive.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .cardStyle()
@@ -227,18 +226,27 @@ private struct ExportScreen: View {
 
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("Veri türleri", icon: "heart.text.clipboard")
-                Spacer()
-                Button(model.selected.count == HealthMetric.available.count ? "Temizle" : "Tümü (\(HealthMetric.available.count))") {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Data types", icon: "heart.text.clipboard")
+                Button {
                     model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
-                }.font(.subheadline.weight(.medium))
+                } label: {
+                    if model.selected.count == HealthMetric.available.count {
+                        Text("Clear")
+                    } else {
+                        HStack {
+                            Text("Select all")
+                            Text(HealthMetric.available.count, format: .number)
+                        }
+                    }
+                }
+                .font(.subheadline.weight(.medium))
             }
             ForEach(MetricGroup.allCases) { group in
                 MetricGroupView(group: group, model: model)
                 if group != MetricGroup.allCases.last { Divider() }
             }
-            Text("Sadece seçilen ve iOS sürümünün desteklediği türler için okuma izni istenir. Huawei ve Xiaomi kayıtları da dahildir. GPS rotaları ve belirtiler gibi hassas türleri yalnızca paylaşmak istiyorsan seç.")
+            Text("Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .cardStyle()
@@ -250,7 +258,7 @@ private struct ExportScreen: View {
             Button {
                 Task { await model.prepare() }
             } label: {
-                Label(model.busy && model.export == nil ? "Kayıtlar hazırlanıyor…" : "Verileri hazırla",
+                Label(model.busy && model.export == nil ? String(localized: "Preparing records…") : String(localized: "Prepare data"),
                       systemImage: "arrow.clockwise")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -259,7 +267,7 @@ private struct ExportScreen: View {
             .disabled(model.busy || model.selected.isEmpty)
             if model.busy && model.export == nil {
                 ProgressView(value: model.progress)
-                Text("Apple Sağlık kayıtları okunuyor…").font(.caption).foregroundStyle(.secondary)
+                Text("Reading Apple Health records…").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -269,18 +277,18 @@ private struct ExportScreen: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    sectionTitle("Aktarım önizlemesi", icon: "checkmark.shield")
-                    Text("\(export.records.count.formatted()) kayıt")
+                    sectionTitle("Export preview", icon: "checkmark.shield")
+                    Text("\(export.records.count) records")
                         .font(.system(.title, design: .rounded, weight: .bold))
                 }
                 Spacer()
-                Button("Temizle", role: .destructive) { model.invalidatePreview() }
+                Button("Clear", role: .destructive) { model.invalidatePreview() }
                     .font(.caption)
                     .disabled(model.busy)
             }
             ForEach(HealthMetric.allCases.filter { export.selectedMetrics.contains($0.rawValue) && (showEmptyMetrics || (counts[$0.rawValue] ?? 0) > 0) }) { metric in
                 HStack {
-                    Text(metric.title).font(.subheadline)
+                    Text(metric.displayTitle).font(.subheadline)
                     Spacer()
                     Text((counts[metric.rawValue] ?? 0).formatted())
                         .font(.subheadline.monospacedDigit())
@@ -289,46 +297,52 @@ private struct ExportScreen: View {
             }
             let emptyCount = export.selectedMetrics.filter { (counts[$0] ?? 0) == 0 }.count
             if emptyCount > 0 {
-                Button(showEmptyMetrics ? "Boş türleri gizle" : "Kaydı olmayan \(emptyCount) türü göster") {
+                Button {
                     showEmptyMetrics.toggle()
-                }.font(.caption.weight(.medium))
+                } label: {
+                    HStack {
+                        Text(showEmptyMetrics ? String(localized: "Hide types without records") : String(localized: "Show types without records"))
+                        Text(emptyCount, format: .number)
+                    }
+                }
+                .font(.caption.weight(.medium))
             }
             if let issues = export.readIssues, !issues.isEmpty {
-                Label("\(issues.count) tür okunamadı; bu türler aktarılmadı.", systemImage: "exclamationmark.triangle.fill")
+                Label("\(issues.count) data types could not be read and were not included.", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
                 ForEach(HealthMetric.available.filter { issues[$0.rawValue] != nil }) { metric in
-                    Text(metric.title).font(.caption).foregroundStyle(.secondary)
+                    Text(metric.displayTitle).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text("Ham kayıtlardır; farklı kaynakların örtüşen ölçümleri korunur. 0 kayıt, ölçüm bulunmadığı veya okuma izni verilmediği anlamına gelebilir.")
+            Text("These are raw records; overlapping measurements from different sources are retained. Zero records may mean that there are no measurements or read permission was not granted.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
-            Picker("Dosya biçimi", selection: $model.format) {
+            Picker("File format", selection: $model.format) {
                 ForEach(ExportFormat.allCases) { format in Text(format.rawValue).tag(format) }
             }
             .pickerStyle(.segmented)
             .disabled(model.busy)
             Text(model.format.detail).font(.caption).foregroundStyle(.secondary)
             if model.format == .csv, export.records.contains(where: { $0.details?.points != nil }) {
-                Text("EKG, rota ve diğer seri verileri için JSON önerilir; bazı tablo uygulamaları uzun hücreleri kısaltabilir.")
+                Text("JSON is recommended for ECG, routes and other series data. Some spreadsheet apps may truncate long cells.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
             Button { model.makeShareFile() } label: {
-                Label("Dosyayı paylaş", systemImage: "square.and.arrow.up")
+                Label("Share file", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.ready)
 
             Button(action: openIntegration) {
-                Label("API ile aktar", systemImage: "arrow.up.right")
+                Label("Transfer via API", systemImage: "arrow.up.right")
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.bordered)
             .disabled(!model.ready)
 
-            Text("Paylaşımı yalnızca güvendiğin ve verilerini işlemeyi kabul ettiğin sağlık hizmetlerine yap. Oluşturulan dosyada hassas kişisel bilgiler bulunur.")
+            Text("Share only with health services you trust and whose processing of your data you accept. The generated file contains sensitive personal information.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .cardStyle()
@@ -354,18 +368,20 @@ private struct MetricGroupView: View {
                         .foregroundStyle(brand)
                         .frame(width: 36, height: 36)
                         .background(brand.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    Text(group.rawValue).font(.subheadline.weight(.semibold))
+                    Text(group.displayTitle).font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Text("\(count)/\(metrics.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(verbatim: "\(count.formatted())/\(metrics.count.formatted())").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
                 .foregroundStyle(.primary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(group.rawValue), \(count) seçili")
+            .accessibilityLabel(Text(group.displayTitle))
+            .accessibilityValue(Text("\(count) data types selected"))
             if expanded {
-                Button(count == metrics.count ? "Grubu temizle" : "Grubun tümünü seç") {
+                Button(count == metrics.count ? String(localized: "Clear group") : String(localized: "Select entire group")) {
                     model.selectAll(in: group)
                 }
                 .font(.caption.weight(.medium))
@@ -376,7 +392,7 @@ private struct MetricGroupView: View {
                             if value { model.selected.insert(metric) }
                             else { model.selected.remove(metric) }
                         }
-                    )) { Text(metric.title).font(.subheadline) }
+                    )) { Text(metric.displayTitle).font(.subheadline) }
                 }
             }
         }

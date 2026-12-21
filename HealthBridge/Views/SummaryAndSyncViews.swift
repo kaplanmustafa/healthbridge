@@ -223,7 +223,7 @@ struct AutomaticSyncPanel: View {
                     Text("Hedef: \(profile.endpoint)").font(.caption).textSelection(.enabled)
                     DisclosureGroup("Onaylı veri türleri (\(profile.metrics.count))") {
                         ForEach(HealthMetric.allCases.filter { profile.metrics.contains($0) }) { metric in
-                            Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -263,7 +263,7 @@ struct AutomaticSyncPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
                 DisclosureGroup("Gönderilecek veri türleri (\(model.selected.count))") {
                     ForEach(HealthMetric.available.filter { model.selected.contains($0) }) { metric in
-                        Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 Toggle("Bu hedefin sağlık/fitness hizmeti olduğunu ve listelenen verilerin düzenli olarak gönderilmesini onaylıyorum.", isOn: $accepted)

@@ -81,4 +81,40 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(first["value"] as? Double, value)
         XCTAssertEqual(first["status"] as? String, "recorded")
     }
+
+    func testLocalizedDisplayLabelsDoNotChangeExportIdentifiers() {
+        XCTAssertEqual(MetricGroup.activity.rawValue, "Aktivite")
+        XCTAssertEqual(HealthMetric.steps.rawValue, "steps")
+        XCTAssertEqual(HealthMetric.weight.rawValue, "weight")
+        XCTAssertEqual(HealthMetric.bodyFat.rawValue, "bodyFat")
+        XCTAssertEqual(HealthMetric.steps.measurement?.label, "count")
+        XCTAssertEqual(HealthMetric.weight.measurement?.label, "kg")
+        XCTAssertEqual(ExportFormat.json.rawValue, "JSON")
+        XCTAssertEqual(ExportFormat.csv.fileExtension, "csv")
+        for group in MetricGroup.allCases {
+            XCTAssertFalse(group.displayTitle.isEmpty)
+        }
+        XCTAssertFalse(HealthMetric.steps.displayTitle.isEmpty)
+    }
+
+    func testCompiledGermanAndArabicMetricLabels() throws {
+        let expected = ["de": "Herzfrequenz", "ar": "معدل نبض القلب"]
+        for (language, translation) in expected {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "Heart rate", value: nil, table: nil), translation)
+        }
+    }
+
+    func testCompiledEnglishExportRecordAndSelectionPlurals() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let locale = Locale(identifier: "en_US")
+        let one = 1
+        let three = 3
+        XCTAssertEqual(String(localized: "\(one) records", bundle: bundle, locale: locale), "1 record")
+        XCTAssertEqual(String(localized: "\(three) records", bundle: bundle, locale: locale), "3 records")
+        XCTAssertEqual(String(localized: "\(one) data types selected", bundle: bundle, locale: locale), "1 data type selected")
+        XCTAssertEqual(String(localized: "\(three) data types selected", bundle: bundle, locale: locale), "3 data types selected")
+    }
 }

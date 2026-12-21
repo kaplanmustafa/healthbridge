@@ -63,8 +63,8 @@ enum ExportFormat: String, CaseIterable, Identifiable {
     var fileExtension: String { rawValue.lowercased() }
     var detail: String {
         switch self {
-        case .json: return "API'ler ve yapılandırılmış veri"
-        case .csv: return "Excel, Numbers ve tablolar"
+        case .json: return String(localized: "APIs and structured data")
+        case .csv: return String(localized: "Excel, Numbers and spreadsheets")
         }
     }
 }
