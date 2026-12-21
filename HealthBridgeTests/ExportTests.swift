@@ -257,6 +257,40 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(draft.expiryDays, 7)
     }
 
+    func testEnrollmentRehearsalRevocationRequiresNewInvitationAndApproval() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        var flow = PrivateEnrollmentRehearsal()
+        flow.issue(now: now)
+        flow.redeem(now: now)
+        flow.claim(now: now)
+        flow.setMetric(.steps, enabled: true)
+        flow.setAccepted(true)
+        try flow.approve(now: now)
+        XCTAssertEqual(flow.stage, .approved)
+
+        // The internal preview's revoke button resets the local rehearsal.
+        flow.reset()
+        let later = now.addingTimeInterval(1)
+        flow.redeem(now: later)
+        flow.claim(now: later)
+        XCTAssertEqual(flow.stage, .idle)
+        XCTAssertThrowsError(try flow.approve(now: later))
+
+        flow.issue(now: later)
+        flow.redeem(now: later)
+        flow.claim(now: later)
+        XCTAssertEqual(flow.stage, .consenting)
+        XCTAssertTrue(flow.draft.metrics.isEmpty)
+        XCTAssertNil(flow.draft.confirmedRequest)
+        flow.setMetric(.steps, enabled: true)
+        XCTAssertFalse(flow.draft.accepted)
+        XCTAssertFalse(flow.draft.canConfirm)
+        XCTAssertThrowsError(try flow.approve(now: later))
+        flow.setAccepted(true)
+        try flow.approve(now: later)
+        XCTAssertEqual(flow.stage, .approved)
+    }
+
     func testEnrollmentRehearsalConsumesInvitationAndRequiresFreshConsent() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         var flow = PrivateEnrollmentRehearsal()
