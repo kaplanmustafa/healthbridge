@@ -135,4 +135,13 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(bundle.localizedString(forKey: "Save connection", value: nil, table: nil), translation)
         }
     }
+    func testCompiledPrivacyAndSyntheticPreviewLabels() throws {
+        for language in ["en", "tr", "de", "fr", "es", "it", "pt-BR", "ar", "ja", "zh-Hans"] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for key in ["Privacy policy", "Not available yet", "Send synthetic records"] {
+                XCTAssertNotEqual(bundle.localizedString(forKey: key, value: "__missing__", table: nil), "__missing__")
+            }
+        }
+    }
 }

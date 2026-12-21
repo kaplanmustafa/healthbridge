@@ -330,14 +330,14 @@ struct CloudPreviewPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("HealthBridge bulut önizleme", systemImage: "cloud")
+                Label("HealthBridge cloud preview", systemImage: "cloud")
                     .font(.headline)
                 Spacer()
                 Text("TEST").font(.caption2.bold())
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
-            Text("Ücretsiz test API'si ve Neon veritabanı. Sağlık uygulamandaki kayıtlar okunmaz veya gönderilmez.")
+            Text("Free test API and Neon database. Records in your Health app are neither read nor sent.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Text(CloudPreviewClient.origin)
                 .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -349,27 +349,27 @@ struct CloudPreviewPanel: View {
                     do {
                         try await CloudPreviewClient().check()
                         succeeded = true
-                        result = "API ve veritabanı erişilebilir • Yalnızca sentetik önizleme"
+                        result = String(localized: "API and database are reachable. Synthetic preview only.")
                     } catch {
                         succeeded = false
-                        result = "Bağlantı doğrulanamadı. Ücretsiz sunucu uyku modunda olabilir; biraz sonra tekrar dene."
+                        result = String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
                     }
                 }
             } label: {
-                Label("Bulut bağlantısını test et", systemImage: "checkmark.shield")
+                Label("Test cloud connection", systemImage: "checkmark.shield")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .disabled(running)
-            DisclosureGroup("Yetkili örnek veri gönderimi") {
+            DisclosureGroup("Authorized sample data transfer") {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Yalnızca uygulamaya gömülü 3 yapay kayıt (adım, yağ oranı ve uyku) gönderilir. Bu alan yönetici anahtarı için değildir; süreli upload anahtarı kullan. Anahtar kaydedilmez.")
+                    Text("Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved.")
                         .font(.caption).foregroundStyle(.secondary)
-                    SecureField("Sentetik test upload anahtarı", text: $token)
+                    SecureField("Synthetic test upload token", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
-                    Toggle("Bu 3 yapay kaydın test sunucusuna gönderilmesini onaylıyorum.", isOn: $accepted)
+                    Toggle("I consent to sending these three synthetic records to the test server.", isOn: $accepted)
                         .font(.subheadline)
                     Button {
                         let credential = token
@@ -383,18 +383,18 @@ struct CloudPreviewPanel: View {
                             do {
                                 let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
                                 succeeded = true
-                                result = "Sentetik aktarım başarılı • \(count) yapay kayıt kabul edildi"
+                                result = String(localized: "Synthetic records accepted") + ": " + count.formatted()
                             } catch {
                                 succeeded = false
                                 if case HealthBridgeError.httpError(let code) = error {
-                                    result = "Test tamamlanamadı • HTTP \(code). Anahtarın upload yetkisini ve süresini kontrol et."
+                                    result = String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
                                 } else {
-                                    result = "Test tamamlanamadı. Bağlantıyı ve test anahtarını kontrol et."
+                                    result = String(localized: "Test failed. Check the connection and test token.")
                                 }
                             }
                         }
                     } label: {
-                        Label("Yapay kayıtları gönder", systemImage: "paperplane")
+                        Label("Send synthetic records", systemImage: "paperplane")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -403,7 +403,7 @@ struct CloudPreviewPanel: View {
                 .disabled(running)
                 .padding(.top, 8)
             }
-            if running { ProgressView("Sunucu yanıtı bekleniyor…").font(.caption) }
+            if running { ProgressView("Waiting for server response…").font(.caption) }
             if let result {
                 Label(result, systemImage: succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(succeeded ? Color.green : Color.orange)

@@ -523,23 +523,23 @@ private struct PrivacyScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
-                    Text("Gizlilik önce gelir.").font(.title2.bold())
-                    Text("HealthBridge Apple Sağlık'taki verileri değiştirmez, reklam veya analiz amaçlı kullanmaz; hesabı, takipçiyi ya da kendi sunucusunu gerektirmez.")
+                    Text("Privacy first.").font(.title2.bold())
+                    Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("ChatGPT bağlantısı", icon: "link")
-                    Label("Henüz kullanıma açık değil", systemImage: "lock")
+                    sectionTitle("ChatGPT connection", icon: "link")
+                    Label("Not available yet", systemImage: "lock")
                         .font(.subheadline.weight(.semibold))
-                    Text("Güvenli cihaz eşleştirmesi ve özel sunucu doğrulaması tamamlanmadan bağlantı kurulamaz.")
+                    Text("Connection requires completed secure device pairing and private server verification.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Planlanan salt okunur erişim: adım, kilo ve uyku özetleri. İzin en fazla 30 gün geçerli olacak ve iptal edilebilecek.")
+                    Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma.")
+                    Text("Do not share invitation codes or access tokens in chat.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("Örnek eşleştirme ekranı") { showPairingDemo = true }
+                    Button("Pairing example") { showPairingDemo = true }
                         .buttonStyle(.bordered)
                         .sheet(isPresented: $showPairingDemo) {
                             PairingDemoScreen()
@@ -559,21 +559,21 @@ private struct PrivacyScreen: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Veri ve izin yönetimi", icon: "checkmark.shield")
-                    Text("Okuma izinleri Apple Sağlık > profil > Uygulamalar bölümünden değiştirilebilir. HealthKit, reddedilen okuma izinlerini uygulamaya açıklamaz.")
+                    sectionTitle("Data and permissions", icon: "checkmark.shield")
+                    Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Button("Hazırlanan verileri ve özetleri bellekte temizle", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
+                    Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
                         .disabled(model.busy)
-                    Button("Geçici aktarım dosyalarını temizle", role: .destructive) { ExportService.clearTemporaryExports() }
+                    Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
                         .disabled(model.busy || model.sharedFile != nil)
                 }
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Gizlilik politikası", icon: "doc.text")
-                    Text("Seçilen ölçümler RAM'de işlenir. Dışa aktarma sırasında geçici, cihaz kilidiyle korunan dosya oluşturulur. Dosyayı paylaştığında, API gönderimini onayladığında veya otomatik aktarımı ayrı olarak etkinleştirdiğinde seçilen alıcıya veri aktarılır. Hedef hizmetin saklama ve silme politikaları ayrıdır.")
+                    sectionTitle("Privacy policy", icon: "doc.text")
+                    Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
                         .font(.subheadline)
-                    Text("API aracında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Otomatik aktarımın hedefi, anahtarı ve veri türleri cihazın Keychain alanında saklanır. İzin Bağlantı ekranından kaldırılabilir. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz.")
+                    Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
                         .font(.subheadline)
                     Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
                         .font(.caption).foregroundStyle(.secondary)

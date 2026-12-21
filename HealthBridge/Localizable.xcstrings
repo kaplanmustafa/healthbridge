@@ -13114,6 +13114,1891 @@
           }
         }
       }
+    },
+    "Privacy first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Privacy first."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gizlilik önce gelir."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Datenschutz zuerst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La confidentialité avant tout."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La privacidad primero."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Prima la privacy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Privacidade em primeiro lugar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الخصوصية أولاً."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "プライバシーを最優先に。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐私优先。"
+          }
+        }
+      }
+    },
+    "HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge Apple Sağlık kayıtlarını değiştirmez, reklam veya analiz için kullanmaz. Yerel dışa aktarma için HealthBridge hesabı veya sunucusu gerekmez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge verändert keine Apple-Health-Daten und nutzt sie nicht für Werbung oder Analysen. Für den lokalen Export sind weder ein HealthBridge-Konto noch ein Server erforderlich."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge ne modifie pas les données Apple Santé et ne les utilise pas à des fins publicitaires ou analytiques. L’export local ne nécessite ni compte ni serveur HealthBridge."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge no modifica los registros de Salud de Apple ni los usa para publicidad o análisis. La exportación local no requiere una cuenta ni un servidor de HealthBridge."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge non modifica i dati di Salute di Apple né li usa per pubblicità o analisi. L’esportazione locale non richiede un account o un server HealthBridge."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O HealthBridge não altera registros do app Saúde da Apple nem os usa para publicidade ou análise. A exportação local não exige conta nem servidor do HealthBridge."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لا يعدّل HealthBridge سجلات صحّة Apple ولا يستخدمها للإعلانات أو التحليلات. لا يتطلب التصدير المحلي حسابًا أو خادمًا من HealthBridge."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridgeはAppleのヘルスケアの記録を変更せず、広告や分析にも使用しません。ローカル書き出しにはHealthBridgeのアカウントやサーバーは不要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge 不修改 Apple 健康记录，也不将其用于广告或分析。本地导出不需要 HealthBridge 账户或服务器。"
+          }
+        }
+      }
+    },
+    "ChatGPT connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ChatGPT connection"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ChatGPT bağlantısı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ChatGPT-Verbindung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connexion à ChatGPT"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conexión con ChatGPT"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connessione a ChatGPT"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conexão com o ChatGPT"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الاتصال بـ ChatGPT"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ChatGPT接続"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ChatGPT 连接"
+          }
+        }
+      }
+    },
+    "Not available yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Not available yet"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Henüz kullanıma açık değil"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Noch nicht verfügbar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pas encore disponible"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aún no disponible"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non ancora disponibile"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ainda não disponível"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "غير متاح بعد"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "まだ利用できません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "尚不可用"
+          }
+        }
+      }
+    },
+    "Connection requires completed secure device pairing and private server verification.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connection requires completed secure device pairing and private server verification."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Güvenli cihaz eşleştirmesi ve özel sunucu doğrulaması tamamlanmadan bağlantı kurulamaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Für die Verbindung müssen die sichere Gerätekopplung und die Prüfung des privaten Servers abgeschlossen sein."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La connexion nécessite un jumelage sécurisé de l’appareil et une vérification du serveur privé terminés."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La conexión requiere completar el enlace seguro del dispositivo y la verificación del servidor privado."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La connessione richiede il completamento dell’abbinamento sicuro del dispositivo e della verifica del server privato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A conexão exige a conclusão do pareamento seguro do dispositivo e da verificação do servidor privado."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يتطلب الاتصال إكمال الاقتران الآمن بالجهاز والتحقق من الخادم الخاص."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "接続には安全なデバイスのペアリングと専用サーバーの検証の完了が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "连接需要先完成安全设备配对和私有服务器验证。"
+          }
+        }
+      }
+    },
+    "Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Planlanan salt okunur erişim: adım, kilo ve uyku özetleri. İzin en fazla 30 gün geçerli olacak ve iptal edilebilecek."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Geplanter Lesezugriff: Schritt-, Gewichts- und Schlafübersichten. Die Berechtigung gilt höchstens 30 Tage und kann widerrufen werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Accès en lecture seule prévu : résumés des pas, du poids et du sommeil. L’autorisation durera au maximum 30 jours et pourra être révoquée."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Acceso previsto de solo lectura: resúmenes de pasos, peso y sueño. El permiso durará como máximo 30 días y podrá revocarse."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Accesso previsto in sola lettura: riepiloghi di passi, peso e sonno. Il permesso durerà al massimo 30 giorni e potrà essere revocato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Acesso planejado somente para leitura: resumos de passos, peso e sono. A permissão durará no máximo 30 dias e poderá ser revogada."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الوصول المخطط للقراءة فقط: ملخصات الخطوات والوزن والنوم. سيستمر الإذن لمدة 30 يومًا على الأكثر ويمكن إلغاؤه."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "予定している読み取り専用アクセスは歩数、体重、睡眠の概要です。許可期間は最大30日間で、取り消しが可能になります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "计划提供只读访问：步数、体重和睡眠摘要。权限最长为 30 天，并可撤销。"
+          }
+        }
+      }
+    },
+    "Do not share invitation codes or access tokens in chat.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Do not share invitation codes or access tokens in chat."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Teile keine Einladungscodes oder Zugriffstoken im Chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ne partagez pas de codes d’invitation ou de jetons d’accès dans une conversation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No compartas códigos de invitación ni tokens de acceso en el chat."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non condividere codici di invito o token di accesso in chat."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Não compartilhe códigos de convite ou tokens de acesso no chat."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لا تشارك رموز الدعوة أو رموز الوصول في المحادثة."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "招待コードやアクセストークンをチャットで共有しないでください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请勿在聊天中分享邀请码或访问令牌。"
+          }
+        }
+      }
+    },
+    "Pairing example": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pairing example"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Örnek eşleştirme ekranı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kopplungsbeispiel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Exemple de jumelage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ejemplo de enlace"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Esempio di abbinamento"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Exemplo de pareamento"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مثال على الاقتران"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ペアリングの例"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "配对示例"
+          }
+        }
+      }
+    },
+    "Data and permissions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Data and permissions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Veri ve izin yönetimi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Daten und Berechtigungen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Données et autorisations"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Datos y permisos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Dati e autorizzazioni"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Dados e permissões"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "البيانات والأذونات"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "データとアクセス許可"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "数据与权限"
+          }
+        }
+      }
+    },
+    "Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Okuma izinleri Apple Sağlık > profil > Uygulamalar bölümünden değiştirilebilir. HealthKit, reddedilen okuma izinlerini uygulamaya açıklamaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ändere Leseberechtigungen in Apple Health unter deinem Profil und Apps. HealthKit teilt der App nicht mit, welche Leseberechtigungen abgelehnt wurden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Modifiez les autorisations de lecture dans Apple Santé, depuis votre profil puis Apps. HealthKit n’indique pas à l’app quelles autorisations de lecture ont été refusées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cambia los permisos de lectura en Salud de Apple, en tu perfil y Apps. HealthKit no informa a la app de qué permisos de lectura se han denegado."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Modifica i permessi di lettura in Salute di Apple, dal tuo profilo e da App. HealthKit non comunica all’app quali permessi di lettura sono stati negati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Altere as permissões de leitura no app Saúde da Apple, em seu perfil e Apps. O HealthKit não informa ao app quais permissões de leitura foram negadas."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "غيّر أذونات القراءة في تطبيق صحّة Apple من ملفك الشخصي ثم التطبيقات. لا يخبر HealthKit التطبيق بأذونات القراءة التي رُفضت."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "読み取り権限はAppleのヘルスケアのプロフィール内のアプリから変更できます。HealthKitは拒否された読み取り権限をアプリに通知しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 Apple 健康的个人资料与 App 中更改读取权限。HealthKit 不会告知应用哪些读取权限已被拒绝。"
+          }
+        }
+      }
+    },
+    "Clear prepared data and summaries from memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clear prepared data and summaries from memory"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Hazırlanan verileri ve özetleri bellekten temizle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vorbereitete Daten und Übersichten aus dem Speicher löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Effacer de la mémoire les données préparées et les résumés"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Borrar de la memoria los datos preparados y los resúmenes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cancella dalla memoria dati preparati e riepiloghi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Limpar da memória os dados preparados e resumos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مسح البيانات المُعدّة والملخصات من الذاكرة"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "準備したデータと概要をメモリから消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "清除内存中的已准备数据和摘要"
+          }
+        }
+      }
+    },
+    "Clear temporary export files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clear temporary export files"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Geçici aktarım dosyalarını temizle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Temporäre Exportdateien löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Effacer les fichiers d’export temporaires"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Borrar los archivos de exportación temporales"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cancella i file di esportazione temporanei"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Limpar arquivos temporários de exportação"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مسح ملفات التصدير المؤقتة"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "一時書き出しファイルを消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "清除临时导出文件"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Privacy policy"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gizlilik politikası"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Datenschutzerklärung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Politique de confidentialité"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Política de privacidad"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Informativa sulla privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Política de privacidade"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سياسة الخصوصية"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "プライバシーポリシー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐私政策"
+          }
+        }
+      }
+    },
+    "Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Seçilen ölçümler bellekte işlenir. Dışa aktarma sırasında geçici, cihaz kilidiyle korunan dosya oluşturulur. Dosyayı paylaştığında, API gönderimini onayladığında veya otomatik aktarımı ayrı olarak etkinleştirdiğinde seçilen alıcıya veri aktarılır. Hedef hizmetin saklama ve silme politikaları ayrıdır."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ausgewählte Messwerte werden im Arbeitsspeicher verarbeitet. Beim Export entsteht eine temporäre Datei, die durch die Gerätesperre geschützt ist. Daten werden an den gewählten Empfänger übertragen, wenn du die Datei teilst, eine API-Übertragung bestätigst oder die automatische Übertragung separat aktivierst. Der Zieldienst hat eigene Aufbewahrungs- und Löschrichtlinien."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les mesures sélectionnées sont traitées en mémoire. L’export crée un fichier temporaire protégé par le verrouillage de l’appareil. Les données sont transférées au destinataire choisi lorsque vous partagez le fichier, confirmez un transfert API ou activez séparément le transfert automatique. Le service destinataire applique ses propres règles de conservation et de suppression."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las mediciones seleccionadas se procesan en memoria. La exportación crea un archivo temporal protegido por el bloqueo del dispositivo. Los datos se transfieren al destinatario elegido al compartir el archivo, confirmar un envío por API o activar por separado la transferencia automática. El servicio de destino tiene sus propias políticas de conservación y eliminación."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le misurazioni selezionate vengono elaborate in memoria. L’esportazione crea un file temporaneo protetto dal blocco del dispositivo. I dati vengono trasferiti al destinatario scelto quando condividi il file, confermi un invio tramite API o attivi separatamente il trasferimento automatico. Il servizio di destinazione ha proprie politiche di conservazione ed eliminazione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "As medições selecionadas são processadas na memória. A exportação cria um arquivo temporário protegido pelo bloqueio do dispositivo. Os dados são transferidos ao destinatário escolhido quando você compartilha o arquivo, confirma um envio por API ou ativa separadamente a transferência automática. O serviço de destino possui suas próprias políticas de retenção e exclusão."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تُعالَج القياسات المحددة في الذاكرة. ينشئ التصدير ملفًا مؤقتًا محميًا بقفل الجهاز. تُنقل البيانات إلى المستلم المحدد عند مشاركة الملف أو تأكيد النقل عبر API أو تفعيل النقل التلقائي بشكل منفصل. لخدمة الوجهة سياساتها الخاصة بالاحتفاظ والحذف."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "選択した測定値はメモリ内で処理されます。書き出し時にはデバイスのロックで保護された一時ファイルが作成されます。ファイルを共有するか、API転送を確認するか、自動転送を別途有効にすると、選択した宛先にデータが転送されます。宛先サービスには独自の保存・削除ポリシーがあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "选定的测量数据在内存中处理。导出会创建受设备锁保护的临时文件。当你共享文件、确认 API 传输或单独启用自动传输时，数据将传输给所选接收方。目标服务有自己的保留和删除政策。"
+          }
+        }
+      }
+    },
+    "API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API aktarımında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Otomatik aktarımın hedefi, anahtarı ve veri türleri cihazın Keychain alanında saklanır. İzin Bağlantılar ekranından kaldırılabilir. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API-Übertragungen nutzen HTTPS und die standardmäßige Vertrauensprüfung des Systems; Weiterleitungen werden abgelehnt. Die Verbindungs-URL wird in den Geräteeinstellungen gespeichert, das Token im Schlüsselbund. Ziel, Token und Datentypen der automatischen Übertragung liegen im Geräteschlüsselbund. Widerrufe die Berechtigung unter Verbindungen. Gesundheitsdaten werden nicht in iCloud oder eine app-eigene Datenbank geschrieben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les transferts API utilisent HTTPS et la validation de confiance standard du système ; les redirections sont refusées. L’URL de connexion est conservée dans les réglages de l’appareil et le jeton dans le trousseau. La destination, le jeton et les types de données du transfert automatique sont conservés dans le trousseau de l’appareil. Révoquez l’autorisation dans Connexions. Les données de santé ne sont pas écrites dans iCloud ni dans une base de données propre à l’app."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las transferencias por API usan HTTPS y la validación de confianza estándar del sistema; se rechazan las redirecciones. La URL de conexión se guarda en los ajustes del dispositivo y el token en el llavero. El destino, el token y los tipos de datos de la transferencia automática se guardan en el llavero del dispositivo. Revoca el permiso en Conexiones. Los registros de salud no se escriben en iCloud ni en una base de datos propia de la app."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I trasferimenti API usano HTTPS e la verifica di attendibilità standard del sistema; i reindirizzamenti vengono rifiutati. L’URL di connessione è salvato nelle impostazioni del dispositivo e il token nel portachiavi. Destinazione, token e tipi di dati del trasferimento automatico sono salvati nel portachiavi del dispositivo. Revoca il permesso in Connessioni. I dati sanitari non vengono scritti su iCloud né in un database dell’app."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "As transferências por API usam HTTPS e a validação de confiança padrão do sistema; redirecionamentos são rejeitados. A URL da conexão fica nos ajustes do dispositivo e o token no Keychain. O destino, o token e os tipos de dados da transferência automática ficam no Keychain do dispositivo. Revogue a permissão em Conexões. Registros de saúde não são gravados no iCloud nem em um banco de dados próprio do app."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تستخدم عمليات النقل عبر API بروتوكول HTTPS والتحقق القياسي من الثقة في النظام، وتُرفض عمليات إعادة التوجيه. يُحفظ عنوان الاتصال في إعدادات الجهاز ورمز الوصول في سلسلة المفاتيح. تُحفظ وجهة النقل التلقائي ورمز الوصول وأنواع البيانات في سلسلة مفاتيح الجهاز. ألغِ الإذن من الاتصالات. لا تُكتب السجلات الصحية في iCloud أو في قاعدة بيانات يملكها التطبيق."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API転送はHTTPSとシステム標準の信頼性検証を使用し、リダイレクトは拒否されます。接続URLはデバイス設定に、トークンはキーチェーンに保存されます。自動転送の宛先、トークン、データの種類はデバイスのキーチェーンに保存されます。接続画面から許可を取り消せます。健康記録をiCloudやアプリ独自のデータベースに書き込むことはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API 传输使用 HTTPS 和标准系统信任验证，并拒绝重定向。连接 URL 保存在设备设置中，令牌保存在钥匙串中。自动传输的目标、令牌和数据类型保存在设备钥匙串中。在连接页面撤销权限。健康记录不会写入 iCloud 或应用自有数据库。"
+          }
+        }
+      }
+    },
+    "HealthBridge cloud preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge cloud preview"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge bulut önizleme"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge-Cloud-Vorschau"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aperçu cloud HealthBridge"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vista previa en la nube de HealthBridge"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anteprima cloud HealthBridge"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Prévia na nuvem do HealthBridge"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "معاينة HealthBridge السحابية"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridgeクラウドプレビュー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge 云端预览"
+          }
+        }
+      }
+    },
+    "Free test API and Neon database. Records in your Health app are neither read nor sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Free test API and Neon database. Records in your Health app are neither read nor sent."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ücretsiz test API'si ve Neon veritabanı. Sağlık uygulamandaki kayıtlar okunmaz veya gönderilmez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kostenlose Test-API und Neon-Datenbank. Daten deiner Health-App werden weder gelesen noch gesendet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API de test gratuite et base de données Neon. Les données de votre app Santé ne sont ni lues ni envoyées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API de prueba gratuita y base de datos Neon. No se leen ni se envían registros de tu app Salud."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API di test gratuita e database Neon. I dati dell’app Salute non vengono né letti né inviati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API de teste gratuita e banco de dados Neon. Os registros do app Saúde não são lidos nem enviados."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "واجهة API اختبار مجانية وقاعدة بيانات Neon. لا تُقرأ سجلات تطبيق صحّة ولا تُرسل."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "無料のテストAPIとNeonデータベースです。ヘルスケアの記録は読み取られず、送信もされません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "免费测试 API 和 Neon 数据库。不会读取或发送健康 App 中的记录。"
+          }
+        }
+      }
+    },
+    "API and database are reachable. Synthetic preview only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API and database are reachable. Synthetic preview only."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API ve veritabanı erişilebilir. Yalnızca sentetik önizleme."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API und Datenbank sind erreichbar. Nur synthetische Vorschau."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API et base de données accessibles. Aperçu synthétique uniquement."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API y base de datos accesibles. Solo vista previa sintética."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API e database raggiungibili. Solo anteprima sintetica."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API e banco de dados acessíveis. Apenas prévia sintética."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "واجهة API وقاعدة البيانات متاحتان. معاينة بيانات اصطناعية فقط."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "APIとデータベースに接続できました。合成データのプレビュー専用です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "API 和数据库可访问。仅限合成数据预览。"
+          }
+        }
+      }
+    },
+    "Connection could not be verified. The free server may be asleep; try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connection could not be verified. The free server may be asleep; try again later."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bağlantı doğrulanamadı. Ücretsiz sunucu uyku modunda olabilir; biraz sonra tekrar dene."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Die Verbindung konnte nicht geprüft werden. Der kostenlose Server könnte im Ruhemodus sein. Versuche es später erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La connexion n’a pas pu être vérifiée. Le serveur gratuit est peut-être en veille ; réessayez plus tard."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se pudo verificar la conexión. El servidor gratuito podría estar inactivo; inténtalo más tarde."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Impossibile verificare la connessione. Il server gratuito potrebbe essere in sospensione; riprova più tardi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Não foi possível verificar a conexão. O servidor gratuito pode estar em repouso; tente novamente mais tarde."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تعذر التحقق من الاتصال. قد يكون الخادم المجاني في وضع السكون؛ حاول لاحقًا."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "接続を確認できませんでした。無料サーバーが休止中の可能性があります。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法验证连接。免费服务器可能处于休眠状态，请稍后重试。"
+          }
+        }
+      }
+    },
+    "Test cloud connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test cloud connection"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bulut bağlantısını test et"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cloud-Verbindung testen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tester la connexion cloud"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Probar conexión con la nube"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Verifica connessione cloud"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Testar conexão com a nuvem"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اختبار الاتصال السحابي"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "クラウド接続をテスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "测试云端连接"
+          }
+        }
+      }
+    },
+    "Authorized sample data transfer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Authorized sample data transfer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Yetkili örnek veri gönderimi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Autorisierte Beispieldatenübertragung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Transfert autorisé de données d’exemple"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Transferencia autorizada de datos de ejemplo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Trasferimento autorizzato di dati di esempio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Transferência autorizada de dados de exemplo"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نقل بيانات نموذجية مصرح به"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "許可されたサンプルデータ転送"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已授权的示例数据传输"
+          }
+        }
+      }
+    },
+    "Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Yalnızca uygulamaya gömülü 3 yapay kayıt (adım, yağ oranı ve uyku) gönderilir. Burada yönetici anahtarı kullanma; süreli upload anahtarı kullan. Anahtar kaydedilmez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nur die drei integrierten synthetischen Datensätze (Schritte, Körperfett und Schlaf) werden gesendet. Verwende hier kein Admin-Token, sondern ein befristetes Upload-Token. Das Token wird nicht gespeichert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Seuls les trois enregistrements synthétiques intégrés (pas, masse grasse et sommeil) sont envoyés. N’utilisez pas de jeton administrateur ici ; utilisez un jeton d’envoi à durée limitée. Le jeton n’est pas enregistré."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo se envían los tres registros sintéticos incluidos (pasos, grasa corporal y sueño). No uses un token de administrador aquí; usa un token de subida con caducidad. El token no se guarda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vengono inviati solo i tre record sintetici integrati (passi, grasso corporeo e sonno). Non usare un token amministratore qui; usa un token di caricamento con scadenza. Il token non viene salvato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Somente os três registros sintéticos integrados (passos, gordura corporal e sono) são enviados. Não use um token de administrador aqui; use um token de upload com prazo de validade. O token não é salvo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لا تُرسل إلا السجلات الاصطناعية الثلاثة المضمّنة (الخطوات ودهون الجسم والنوم). لا تستخدم رمز المسؤول هنا؛ استخدم رمز رفع محدود الصلاحية. لا يُحفظ الرمز."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "組み込みの合成記録3件（歩数、体脂肪、睡眠）のみを送信します。管理者トークンは使用せず、有効期限付きアップロードトークンを使用してください。トークンは保存されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仅发送内置的三条合成记录（步数、体脂肪和睡眠）。请勿在此使用管理员令牌；请使用有有效期的上传令牌。令牌不会保存。"
+          }
+        }
+      }
+    },
+    "Synthetic test upload token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Synthetic test upload token"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sentetik test upload anahtarı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Upload-Token für synthetischen Test"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Jeton d’envoi de test synthétique"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Token de subida de prueba sintética"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Token di caricamento per test sintetico"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Token de upload de teste sintético"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رمز رفع الاختبار الاصطناعي"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "合成テスト用アップロードトークン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "合成测试上传令牌"
+          }
+        }
+      }
+    },
+    "I consent to sending these three synthetic records to the test server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I consent to sending these three synthetic records to the test server."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bu 3 yapay kaydın test sunucusuna gönderilmesini onaylıyorum."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ich stimme der Übertragung dieser drei synthetischen Datensätze an den Testserver zu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "J’autorise l’envoi de ces trois enregistrements synthétiques au serveur de test."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Acepto enviar estos tres registros sintéticos al servidor de prueba."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Acconsento all’invio di questi tre record sintetici al server di test."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Autorizo o envio destes três registros sintéticos ao servidor de teste."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "أوافق على إرسال هذه السجلات الاصطناعية الثلاثة إلى خادم الاختبار."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "この3件の合成記録をテストサーバーに送信することに同意します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "我同意将这三条合成记录发送到测试服务器。"
+          }
+        }
+      }
+    },
+    "Synthetic records accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Synthetic records accepted"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kabul edilen yapay kayıt sayısı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Angenommene synthetische Datensätze"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enregistrements synthétiques acceptés"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Registros sintéticos aceptados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Record sintetici accettati"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Registros sintéticos aceitos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "السجلات الاصطناعية المقبولة"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "受理された合成記録数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已接受的合成记录数"
+          }
+        }
+      }
+    },
+    "Test failed. Check the token's upload permission and expiry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test failed. Check the token's upload permission and expiry."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test tamamlanamadı. Anahtarın upload yetkisini ve süresini kontrol et."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test fehlgeschlagen. Prüfe Upload-Berechtigung und Ablauf des Tokens."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le test a échoué. Vérifiez l’autorisation d’envoi et l’expiration du jeton."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La prueba falló. Comprueba el permiso de subida y la caducidad del token."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test non riuscito. Verifica il permesso di caricamento e la scadenza del token."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O teste falhou. Confira a permissão de upload e a validade do token."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فشل الاختبار. تحقق من إذن رفع الرمز وتاريخ انتهاء صلاحيته."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "テストに失敗しました。トークンのアップロード権限と有効期限を確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "测试失败。请检查令牌的上传权限和有效期。"
+          }
+        }
+      }
+    },
+    "Test failed. Check the connection and test token.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test failed. Check the connection and test token."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test tamamlanamadı. Bağlantıyı ve test anahtarını kontrol et."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test fehlgeschlagen. Prüfe die Verbindung und das Test-Token."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le test a échoué. Vérifiez la connexion et le jeton de test."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La prueba falló. Comprueba la conexión y el token de prueba."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test non riuscito. Verifica la connessione e il token di test."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O teste falhou. Confira a conexão e o token de teste."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فشل الاختبار. تحقق من الاتصال ورمز الاختبار."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "テストに失敗しました。接続とテストトークンを確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "测试失败。请检查连接和测试令牌。"
+          }
+        }
+      }
+    },
+    "Send synthetic records": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Send synthetic records"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Yapay kayıtları gönder"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Synthetische Datensätze senden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Envoyer les enregistrements synthétiques"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enviar registros sintéticos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Invia record sintetici"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enviar registros sintéticos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "إرسال السجلات الاصطناعية"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "合成記録を送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发送合成记录"
+          }
+        }
+      }
+    },
+    "Waiting for server response…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Waiting for server response…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sunucu yanıtı bekleniyor…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Warte auf Serverantwort…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "En attente de la réponse du serveur…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Esperando respuesta del servidor…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "In attesa della risposta del server…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aguardando resposta do servidor…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بانتظار ردّ الخادم…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "サーバーの応答を待っています…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在等待服务器响应…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
