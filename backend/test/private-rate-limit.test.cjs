@@ -51,9 +51,9 @@ test('route aliases cannot bypass the tighter limit and unknown paths share the 
   assert.equal(limit('/healthz',100),undefined);
 });
 
-test('proof enrollment rehearsal routes each have an eight-request budget',()=>{
-  const root='/v1/private/pairing/proof-enrollment/';
-  for(const route of ['issue','challenge','redeem']){
+test('proof rehearsal routes each have an eight-request budget',()=>{
+  const root='/v1/private/pairing/';
+  for(const route of ['proof-enrollment/issue','proof-enrollment/challenge','proof-enrollment/redeem','proof-action/challenge','proof-action/begin']){
     const limit=createPrivateLimiter();
     for(let i=0;i<8;i++)assert.equal(limit(root+route,0),undefined);
     assert.equal(limit((root+route).toUpperCase()+'/',0),60);

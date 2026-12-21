@@ -38,7 +38,8 @@ function wire(row:StoredAction):DeviceActionChallenge{
 
 // Internal audience must be taken from trusted server configuration. The device
 // identifier is only a lookup hint; knowledge of it gives no authorization.
-// No routes, bearer tokens, health reads/uploads or consent grants are exposed.
+// The only HTTP adapter is a gated loopback synthetic rehearsal. No bearer
+// tokens, health reads/uploads or consent grants are exposed by this service.
 export class PrivateDeviceActionAuthorization {
   constructor(private readonly db:Database){}
   async challenge(expectedAudience:string,deviceId:unknown):Promise<DeviceActionChallenge>{
