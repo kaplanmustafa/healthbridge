@@ -307,7 +307,14 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal((await challenges(X)).rowCount,0);
       await assert.rejects(proof.redeem(audience,stale.code,k.wire,k.signature(staleChallenge)));
       await assert.rejects(enrollment.redeem(invite.code),err=>err.getStatus()===401);
-      const challenge=await proof.begin(audience,invite.code,k.wire);
+      const [challenge,retry]=await Promise.all([
+        proof.begin(audience,invite.code,k.wire),proof.begin(audience,invite.code,k.wire)
+      ]);
+      assert.deepEqual(retry,challenge);
+      assert.deepEqual(await proof.begin(audience,invite.code,k.wire),challenge);
+      await assert.rejects(proof.begin(audience,invite.code,other.wire),err=>err.getStatus()===401);
+      await assert.rejects(proof.begin('https://wrong.example.test/mcp/private',invite.code,k.wire),err=>err.getStatus()===401);
+      assert.deepEqual(await proof.begin(audience,invite.code,k.wire),challenge);
       assert.ok(challenge.expiresAt<=new Date(invite.expiresAt).getTime());
       assert.equal((await keys(X)).rowCount,0);
       await assert.rejects(enrollment.redeem(invite.code));
@@ -338,6 +345,8 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await db.pool.query("UPDATE hb_device_proof_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[X.ownerId]);
       await assert.rejects(proof.redeem(audience,next.code,other.wire,other.signature(nextChallenge)));
       const rotation=await proof.begin(audience,next.code,other.wire);
+      assert.notEqual(rotation.nonce,nextChallenge.nonce);
+      await assert.rejects(proof.redeem(audience,next.code,other.wire,other.signature(nextChallenge)));
       const rotated=await proof.redeem(audience,next.code,other.wire,other.signature(rotation));
       assert.notEqual(rotated.deviceId,success[0].value.deviceId);
       assert.equal((await keys(X)).rows[0].public_key,other.wire);

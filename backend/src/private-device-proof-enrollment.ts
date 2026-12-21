@@ -40,6 +40,20 @@ export class PrivateDeviceProofEnrollment {
       let generated:DeviceProofChallenge;
       try { generated=createDeviceProofChallenge(expectedAudience,code,publicKey,invite.now.getTime()); }
       catch { throw new BadRequestException('Invalid device proof'); }
+      // A retry must reuse the live challenge without extending its lifetime.
+      // Locking the owner above serializes concurrent requests for the invitation.
+      // A different key (or audience) cannot replace an in-flight proof; the
+      // owner can issue a new invitation to recover before the challenge expires.
+      const existing=await c.query<{nonce:string;public_key_hash:string;audience:string;expires_at:Date}>(`SELECT
+        nonce,public_key_hash,audience,expires_at FROM hb_device_proof_challenges
+        WHERE owner_id=$1 AND invitation_hash=$2 AND expires_at>clock_timestamp()`,[invite.owner,hash]);
+      if(existing.rowCount){
+        const row=existing.rows[0],expiresAt=row.expires_at.getTime();
+        if(row.public_key_hash!==generated.publicKeyHash||row.audience!==generated.audience||
+          expiresAt>invite.expires_at.getTime()||expiresAt>generated.expiresAt)
+          throw new UnauthorizedException();
+        return {...generated,nonce:row.nonce,expiresAt};
+      }
       const challenge={...generated,expiresAt:Math.min(generated.expiresAt,invite.expires_at.getTime())};
       if(challenge.expiresAt<=invite.now.getTime())throw new UnauthorizedException();
       await c.query(`INSERT INTO hb_device_proof_challenges(owner_id,invitation_hash,nonce,public_key_hash,audience,expires_at)
