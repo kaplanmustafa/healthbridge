@@ -384,6 +384,7 @@ private struct IntegrationScreen: View {
     @ObservedObject var model: ExportViewModel
     let openExport: () -> Void
     @State private var confirmReset = false
+    @State private var showAdvanced = false
 
     var body: some View {
         ScrollView {
@@ -391,12 +392,14 @@ private struct IntegrationScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "arrow.up.right.circle.fill")
                         .font(.system(size: 34)).foregroundStyle(brand)
-                    Text("Hizmetine bağlan").font(.title2.bold())
-                    Text("JSON alan ve sağlık verilerini kabul etmeye yetkili bir HTTPS uç noktasıyla çalışır. Sağlık hizmetinin kendi API adresini ve gerekiyorsa Bearer anahtarını gir.")
+                    Text("Yapay zekâ bağlantıları").font(.title2.bold())
+                    Text("ChatGPT için güvenli bağlantı henüz hazır değil. Mevcut manuel aktarım seçeneklerini gelişmiş ayarlardan kullanabilirsin.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .cardStyle()
 
+                DisclosureGroup("Gelişmiş bağlantı seçenekleri", isExpanded: $showAdvanced) {
+                VStack(alignment: .leading, spacing: HBDesign.spacing) {
                 CloudPreviewPanel()
                 #if DEBUG || HEALTHBRIDGE_INTERNAL_TESTFLIGHT
                 PrivateConsentPreview()
@@ -454,9 +457,9 @@ private struct IntegrationScreen: View {
                         .disabled(!model.ready || !model.consent || (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                         if model.busy { ProgressView() }
                     } else {
-                        Text("Henüz aktarılmaya hazır kayıt yok. Önce Aktarım ekranından verileri hazırla.")
+                        Text("Henüz aktarılmaya hazır kayıt yok. Ana sayfadan Verileri seç ve aktar ekranını aç.")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Aktarım ekranına dön", action: openExport)
+                        Button("Ana sayfaya dön", action: openExport)
                             .buttonStyle(.bordered)
                     }
                     if let status = model.apiStatus {
@@ -468,6 +471,9 @@ private struct IntegrationScreen: View {
                 }
                 .cardStyle()
                 AutomaticSyncPanel(model: model, sync: model.autoSync)
+                }
+                }
+                .cardStyle()
             }
             .padding(18)
             .frame(maxWidth: 650)
