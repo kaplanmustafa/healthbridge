@@ -26,9 +26,29 @@ jobs:
       - name: Build and run unit tests
         run: |
           set -o pipefail
-          xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Debug -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeDerivedData" CODE_SIGNING_ALLOWED=NO test
+          xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Debug -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeDerivedData" CODE_SIGNING_ALLOWED=NO -only-testing:HealthBridgeTests test
 
       - name: Compile internal TestFlight Release configuration (unsigned)
         run: |
           set -o pipefail
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
+
+      - name: Run synthetic-only UI navigation smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_ACTIONS:-}" = true
+          ID="${{ steps.simulator.outputs.id }}"
+          # The GitHub-hosted simulator must be empty; never run this against a physical device.
+          xcrun simctl shutdown "$ID" || true
+          xcrun simctl erase "$ID"
+          xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Debug -destination "platform=iOS Simulator,id=$ID" -derivedDataPath "$RUNNER_TEMP/HealthBridgeDerivedData" -resultBundlePath "$RUNNER_TEMP/HealthBridgeNavigation.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -only-testing:HealthBridgeUITests test
+
+      - name: Preserve synthetic simulator screenshots and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: healthbridge-navigation-ui-results
+          path: ${{ runner.temp }}/HealthBridgeNavigation.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

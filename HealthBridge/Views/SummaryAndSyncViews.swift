@@ -18,6 +18,7 @@ struct SummaryScreen: View {
                         .font(.title2.bold())
                         .foregroundStyle(.tint)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.summary.title")
                     Text("Calculate selected measurements on this device only, for today or the last 7 or 30 days. Summaries are not sent automatically to another service.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Picker("Period", selection: $model.period) {
@@ -41,7 +42,7 @@ struct SummaryScreen: View {
                     Button {
                         Task { await model.refresh() }
                     } label: {
-                        Label(model.busy ? "Calculating…" : "Calculate summary", systemImage: "arrow.clockwise")
+                        Label(model.busy ? String(localized: "Calculating…") : String(localized: "Calculate summary"), systemImage: "arrow.clockwise")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
@@ -124,7 +125,7 @@ struct SummaryScreen: View {
                 Text("The calculated summary of selected measurements, date range and read status will be shared. Raw records and device information are not included. You choose the recipient in the iOS share sheet. This may include sensitive personal data.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(available) { metric in
-                    Toggle(model.entries.first(where: { $0.id == metric.rawValue })?.definition.title ?? metric.title, isOn: Binding(
+                    Toggle(model.entries.first(where: { $0.id == metric.rawValue })?.definition.title ?? metric.displayTitle, isOn: Binding(
                         get: { shareDraft.selected.contains(metric) },
                         set: { value in
                             shareDraft.setMetric(metric, enabled: value)
@@ -333,7 +334,7 @@ struct CloudPreviewPanel: View {
                 Label("HealthBridge cloud preview", systemImage: "cloud")
                     .font(.headline)
                 Spacer()
-                Text("TEST").font(.caption2.bold())
+                Text("Test").font(.caption2.bold())
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.12), in: Capsule())
             }

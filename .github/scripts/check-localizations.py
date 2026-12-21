@@ -433,7 +433,8 @@ UI_KEYS = [
   "Heartbeat time series",
   "Audiograms",
   "State of mind records",
-  "%lld days"
+  "%lld days",
+  "Test"
 ]
 PLURAL_KEYS = ["%lld measurements","%lld data types selected","%lld records","%lld data types could not be read and were not included.", "%lld days"]
 PERMISSION_KEYS = {"NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"}

@@ -14,3 +14,7 @@ The static CI check validates the listed keys, locale coverage, English source f
 - Preserve protocol identifiers, JSON/CSV values, date formats and unit fields used in transport; localize display only.
 
 Do not publish the localized UI until required CI, privacy translation review and physical visual/functional checks pass. See `PRIVATE-HEALTH-READ.md` for separate real-data release blockers.
+
+## Simulator navigation smoke tests
+
+The UI test target is simulator-only and runs on a freshly erased GitHub-hosted simulator, with automatic transfers disabled via launch arguments. It checks English dark, Arabic light and unsupported-language English fallback tabs/screens, opens the English manual export and summary screens without preparing/reading data, and attaches screenshots to the test result bundle. It never invokes HealthKit permission requests, reads, exports, API calls, pairing or any grant. The workflow retains synthetic navigation results for seven days. These are smoke checks, not a substitute for translated terminology review, contrast/RTL/Dynamic Type/VoiceOver inspection or physical iPhone validation.

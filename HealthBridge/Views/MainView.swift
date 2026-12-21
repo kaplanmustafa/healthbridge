@@ -108,10 +108,12 @@ private struct HomeScreen: View {
                         .font(.largeTitle).foregroundStyle(brand)
                         .accessibilityHidden(true)
                     Text("Your health data, under your control.")
+                        .accessibilityIdentifier("hb.home.title")
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
                         .fixedSize(horizontal: false, vertical: true)
                     Label("ChatGPT access is not available yet", systemImage: "lock.shield")
+                        .accessibilityIdentifier("hb.home.privateUnavailable")
                         .font(.subheadline)
                     Text("You’ll be able to manage sharing permissions when the secure connection is ready.")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -122,7 +124,6 @@ private struct HomeScreen: View {
                     .buttonStyle(.borderedProminent)
                 }
                 .cardStyle()
-                AutomaticSyncPanel(model: model, sync: model.autoSync)
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Health data", icon: "heart")
                     NavigationLink {
@@ -131,6 +132,7 @@ private struct HomeScreen: View {
                     } label: {
                         Label("Select and export data", systemImage: "square.and.arrow.up")
                     }
+                    .accessibilityIdentifier("hb.home.manualExport")
                     Divider()
                     NavigationLink {
                         SummaryScreen(model: model.summary)
@@ -138,8 +140,10 @@ private struct HomeScreen: View {
                     } label: {
                         Label("View health summary", systemImage: "chart.bar.xaxis")
                     }
+                    .accessibilityIdentifier("hb.home.summary")
                 }
                 .cardStyle()
+                AutomaticSyncPanel(model: model, sync: model.autoSync)
             }
             .padding(HBDesign.spacing)
             .frame(maxWidth: 650)
@@ -154,6 +158,7 @@ private struct ExportScreen: View {
     @ObservedObject var model: ExportViewModel
     let openIntegration: () -> Void
     @State private var showEmptyMetrics = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
@@ -173,17 +178,21 @@ private struct ExportScreen: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Image(systemName: "heart.text.square.fill")
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(.white)
-                Spacer()
+                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Label("On-device processing", systemImage: "lock.shield")
                     .font(.caption.weight(.semibold))
                     .padding(8)
                     .background(.white.opacity(0.15), in: Capsule())
             }
             Text("Your health data, under your control.")
+                .accessibilityIdentifier("hb.export.title")
+                .accessibilityAddTraits(.isHeader)
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
             Text("Select, preview and export Apple Health records to a compatible service of your choice.")
@@ -412,7 +421,11 @@ private struct IntegrationScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "arrow.up.right.circle.fill")
                         .font(.system(size: 34)).foregroundStyle(brand)
-                    Text("AI connections").font(.title2.bold())
+                        .accessibilityHidden(true)
+                    Text("AI connections")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.connections.title")
                     Text("The secure ChatGPT connection is not ready yet. Existing manual transfer options are available in advanced settings.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -523,7 +536,11 @@ private struct PrivacyScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
-                    Text("Privacy first.").font(.title2.bold())
+                        .accessibilityHidden(true)
+                    Text("Privacy first.")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.settings.title")
                     Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }

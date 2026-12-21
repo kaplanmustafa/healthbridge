@@ -8,10 +8,13 @@
       <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="YES">
         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="64BCB755386F844C96A2A5B0" BuildableName="HealthBridgeTests.xctest" BlueprintName="HealthBridgeTests" ReferencedContainer="container:HealthBridge.xcodeproj"/>
       </BuildActionEntry>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="YES">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="23DEC2600000000000000107" BuildableName="HealthBridgeUITests.xctest" BlueprintName="HealthBridgeUITests" ReferencedContainer="container:HealthBridge.xcodeproj"/>
+      </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
   <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
-    <Testables><TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="64BCB755386F844C96A2A5B0" BuildableName="HealthBridgeTests.xctest" BlueprintName="HealthBridgeTests" ReferencedContainer="container:HealthBridge.xcodeproj"/></TestableReference></Testables>
+    <Testables><TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="64BCB755386F844C96A2A5B0" BuildableName="HealthBridgeTests.xctest" BlueprintName="HealthBridgeTests" ReferencedContainer="container:HealthBridge.xcodeproj"/></TestableReference><TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="23DEC2600000000000000107" BuildableName="HealthBridgeUITests.xctest" BlueprintName="HealthBridgeUITests" ReferencedContainer="container:HealthBridge.xcodeproj"/></TestableReference></Testables>
   </TestAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="YES">
     <BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C13732C8E715C9BEE4FA51C9" BuildableName="HealthBridge.app" BlueprintName="HealthBridge" ReferencedContainer="container:HealthBridge.xcodeproj"/></BuildableProductRunnable>
