@@ -1,7 +1,16 @@
 import SwiftUI
 import UIKit
 
-private let brand = Color(red: 0.03, green: 0.47, blue: 0.54)
+private enum HBDesign {
+    static let brand = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.20, green: 0.83, blue: 0.60, alpha: 1)
+            : UIColor(red: 0.02, green: 0.40, blue: 0.29, alpha: 1)
+    })
+    static let spacing: CGFloat = 16
+    static let cardRadius: CGFloat = 20
+}
+private let brand = HBDesign.brand
 
 @MainActor
 struct MainView: View {
@@ -9,32 +18,24 @@ struct MainView: View {
     @State private var tab: Tab = .export
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab { case export, summary, integration, settings }
+    enum Tab { case export, integration, settings }
 
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                ExportScreen(model: model, openIntegration: { tab = .integration })
+                HomeScreen(model: model, openIntegration: { tab = .integration })
                     .navigationTitle("HealthBridge")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Aktarım", systemImage: "square.and.arrow.up") }
+            .tabItem { Label("Ana sayfa", systemImage: "house") }
             .tag(Tab.export)
 
             NavigationStack {
-                SummaryScreen(model: model.summary)
-                    .navigationTitle("Sağlık özeti")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Özet", systemImage: "chart.bar.xaxis") }
-            .tag(Tab.summary)
-
-            NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
-                    .navigationTitle("API bağlantısı")
+                    .navigationTitle("Bağlantılar")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Bağlantı", systemImage: "point.3.connected.trianglepath.dotted") }
+            .tabItem { Label("Bağlantılar", systemImage: "link") }
             .tag(Tab.integration)
 
             NavigationStack {
@@ -92,6 +93,56 @@ private struct ShareSheet: UIViewControllerRepresentable {
         return view
     }
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+@MainActor
+private struct HomeScreen: View {
+    @ObservedObject var model: ExportViewModel
+    let openIntegration: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: HBDesign.spacing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "heart.text.square.fill")
+                        .font(.largeTitle).foregroundStyle(brand)
+                    Text("Sağlık verilerin, senin kontrolünde.").font(.title2.bold())
+                    Label("ChatGPT erişimi henüz açık değil", systemImage: "lock.shield")
+                        .font(.subheadline)
+                    Text("Güvenli bağlantı hazır olduğunda paylaşım izinlerini yönetebileceksin.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Button(action: openIntegration) {
+                        Label("Bağlantıları yönet", systemImage: "link")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .cardStyle()
+                AutomaticSyncPanel(model: model, sync: model.autoSync)
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Sağlık verileri", icon: "heart")
+                    NavigationLink {
+                        ExportScreen(model: model, openIntegration: openIntegration)
+                            .navigationTitle("Manuel aktarım")
+                    } label: {
+                        Label("Verileri seç ve aktar", systemImage: "square.and.arrow.up")
+                    }
+                    Divider()
+                    NavigationLink {
+                        SummaryScreen(model: model.summary)
+                            .navigationTitle("Sağlık özeti")
+                    } label: {
+                        Label("Sağlık özetini görüntüle", systemImage: "chart.bar.xaxis")
+                    }
+                }
+                .cardStyle()
+            }
+            .padding(HBDesign.spacing)
+            .frame(maxWidth: 650)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
 }
 
 @MainActor
@@ -434,6 +485,7 @@ private struct IntegrationScreen: View {
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
     @State private var showPairingDemo = false
+    @AppStorage("healthbridge.appearance") private var appearance = "dark"
 
     var body: some View {
         ScrollView {
@@ -461,6 +513,17 @@ private struct PrivacyScreen: View {
                         .sheet(isPresented: $showPairingDemo) {
                             PairingDemoScreen()
                         }
+                }
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Görünüm", icon: "moon")
+                    Picker("Tema", selection: $appearance) {
+                        Text("Koyu").tag("dark")
+                        Text("Açık").tag("light")
+                        Text("Sistem").tag("system")
+                    }
+                    .pickerStyle(.segmented)
                 }
                 .cardStyle()
 
@@ -501,9 +564,9 @@ private func sectionTitle(_ title: String, icon: String) -> some View {
 
 private extension View {
     func cardStyle() -> some View {
-        self.padding(16)
+        self.padding(HBDesign.spacing)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: HBDesign.cardRadius))
     }
 }
 
