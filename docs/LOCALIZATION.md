@@ -1,0 +1,16 @@
+# Localization — incremental, not release-ready
+
+The first migration covers the Home, Connections and Settings navigation, bridge status, export entry points and appearance controls. English is the development region and source language; the system chooses among en, tr, de, fr, es, it, pt-BR, ar, ja and zh-Hans. Legacy Turkish-only strings remain in export, summaries, sync, private rehearsal and service errors; those paths must be migrated before claiming complete international localization.
+
+The InfoPlist catalog includes the two existing HealthKit purpose descriptions in ten languages. Turkish text is preserved. The other translations are drafts; the `needs_review` markers are deliberate. English source and all sensitive translations require meaning/recipient/scope review by qualified reviewers before shipping. Do not infer consent, supported countries, legal compliance or any real-data availability from a translated view.
+
+The static CI check validates the listed keys, locale coverage, English source fallback and the presence of the resource references. It does not validate translation meaning, actual compiled bundle resolution, VoiceOver, dynamic-type layout, RTL, or app/device behavior.
+
+## Remaining verification
+
+- Migrate remaining view/model/error/permission/accessibility strings, including runtime-composed strings, with locale-aware dates, counts, units and string-catalog plural variants.
+- Exercise all supported languages and unsupported-locale English fallback on a built app; check large accessibility text, Arabic RTL, long labels, light/dark/system appearance and VoiceOver.
+- Review HealthKit and privacy/consent wording in each language, preserve all private-health gates and distinguish test preview from actual service availability.
+- Preserve protocol identifiers, JSON/CSV values, date formats and unit fields used in transport; localize display only.
+
+Do not publish the localized UI until required CI, privacy translation review and physical visual/functional checks pass. See `PRIVATE-HEALTH-READ.md` for separate real-data release blockers.
