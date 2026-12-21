@@ -40,4 +40,45 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(bundle.localizedString(forKey: key, value: nil, table: nil), translation)
         }
     }
+
+    func testSummaryNumbersPreserveRecordedUnitsAndPercentScale() {
+        let en = Locale(identifier: "en_US")
+        let de = Locale(identifier: "de_DE")
+        let englishWeight = SummaryDisplayFormatter.value(83.5, unit: "kg", locale: en)
+        XCTAssertTrue(englishWeight.contains("83.5"))
+        XCTAssertTrue(englishWeight.contains("kg"))
+        XCTAssertFalse(englishWeight.contains("lb"))
+        XCTAssertTrue(SummaryDisplayFormatter.value(12.5, unit: "kg", locale: de).contains("12,5"))
+        let percentage = SummaryDisplayFormatter.value(25.5, unit: "%", locale: en)
+        XCTAssertTrue(percentage.contains("25.5"))
+        XCTAssertTrue(percentage.contains("%"))
+        XCTAssertEqual(SummaryDisplayFormatter.value(.nan, unit: "kg", locale: en), "—")
+    }
+
+    func testCompiledEnglishMeasurementPlural() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let locale = Locale(identifier: "en_US")
+        let one = 1
+        let many = 5
+        XCTAssertEqual(String(localized: "\(one) measurements", bundle: bundle, locale: locale), "1 measurement")
+        XCTAssertEqual(String(localized: "\(many) measurements", bundle: bundle, locale: locale), "5 measurements")
+    }
+
+    func testLocalizedSummaryPresentationDoesNotChangeSharedMachineValues() throws {
+        let definition = try XCTUnwrap(SummaryMetric.catalog.first(where: { $0.metric == .weight }))
+        let value = 83.5
+        let entry = SummaryEntry(definition: definition, value: value, unit: "kg", readFailed: false)
+        _ = SummaryDisplayFormatter.value(value, unit: entry.unit, locale: Locale(identifier: "ar"))
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let range = DateInterval(start: start, duration: 3600)
+        let payload = try LocalSummaryShare.text(entries: [entry], window: range, selected: [.weight], accepted: true)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
+        let summaries = try XCTUnwrap(object["summaries"] as? [[String: Any]])
+        let first = try XCTUnwrap(summaries.first)
+        XCTAssertEqual(first["metric"] as? String, "weight")
+        XCTAssertEqual(first["unit"] as? String, "kg")
+        XCTAssertEqual(first["value"] as? Double, value)
+        XCTAssertEqual(first["status"] as? String, "recorded")
+    }
 }

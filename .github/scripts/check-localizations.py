@@ -50,7 +50,37 @@ UI_KEYS = [
   "Sync now",
   "Stop automatic transfer",
   "Enter a valid HTTPS address first.",
-  "Enable and try first transfer"
+  "Enable and try first transfer",
+  "Summarize health data",
+  "Calculate selected measurements on this device only, for today or the last 7 or 30 days. Summaries are not sent automatically to another service.",
+  "Period",
+  "Calculating…",
+  "Calculate summary",
+  "Could not read",
+  "Records or read permission may be unavailable",
+  "Totals such as steps and energy come from HealthKit statistics. Sleep is the union of overlapping intervals marked as asleep. Results may differ from Apple Health because of source priority and period boundaries. Missing measurements are not treated as zero.",
+  "Clear summary",
+  "Share summary only",
+  "The calculated summary of selected measurements, date range and read status will be shared. Raw records and device information are not included. You choose the recipient in the iOS share sheet. This may include sensitive personal data.",
+  "I want to share the selected summary.",
+  "Open share sheet",
+  "Each share attempt requires selecting and approving again.",
+  "The summary could not be prepared for sharing. Select and approve again.",
+  "Today",
+  "Last 7 days",
+  "Last 30 days",
+  "Total steps",
+  "Total walking and running distance",
+  "Total active energy",
+  "Total exercise time",
+  "Average heart rate",
+  "Average resting heart rate",
+  "Average heart rate variability (HRV)",
+  "Recorded sleep duration",
+  "Latest weight",
+  "Latest body fat percentage",
+  "beats/min",
+  "%lld measurements"
 ]
 PERMISSION_KEYS = {"NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"}
 
@@ -69,14 +99,28 @@ def validate(name, required):
         entries = data["strings"][key]["localizations"]
         assert set(entries) == LANGUAGES, (name, key, set(entries))
         for lang, value in entries.items():
-            unit = value["stringUnit"]
-            assert unit["state"] in {"translated", "needs_review"}, (name, key, lang)
-            assert unit["value"].strip(), (name, key, lang)
+            if key == "%lld measurements":
+                forms = value["variations"]["plural"]
+                expected = (
+                    {"zero", "one", "two", "few", "many", "other"} if lang == "ar"
+                    else {"other"} if lang in {"tr", "ja", "zh-Hans"}
+                    else {"one", "other"}
+                )
+                assert set(forms) == expected, (name, key, lang, set(forms))
+                units = [form["stringUnit"] for form in forms.values()]
+                assert all(unit["value"].count("%lld") == 1 for unit in units), (name, key, lang)
+            else:
+                units = [value["stringUnit"]]
+            for unit in units:
+                assert unit["state"] in {"translated", "needs_review"}, (name, key, lang)
+                assert unit["value"].strip(), (name, key, lang)
     return data["strings"]
 
 ui = validate("Localizable.xcstrings", UI_KEYS)
 for key in UI_KEYS:
-    assert ui[key]["localizations"]["en"]["stringUnit"]["value"] == key
+    entry = ui[key]["localizations"]["en"]
+    english = entry["variations"]["plural"]["other"]["stringUnit"] if key == "%lld measurements" else entry["stringUnit"]
+    assert english["value"] == key
 
 permissions = validate("InfoPlist.xcstrings", PERMISSION_KEYS)
 with (ROOT / "HealthBridge" / "Info.plist").open("rb") as f:
@@ -89,4 +133,4 @@ for name in ("Localizable.xcstrings", "InfoPlist.xcstrings"):
     assert f"path = {name};" in project
 
 print(f"Validated {len(UI_KEYS)} localized UI keys and {len(PERMISSION_KEYS)} permission keys across {len(LANGUAGES)} locales.")
-print("Coverage and English fallback validation only; privacy translation review and RTL/layout checks remain mandatory.")
+print("Coverage, plural placeholders and English fallback validation only; privacy translation review and RTL/layout checks remain mandatory.")

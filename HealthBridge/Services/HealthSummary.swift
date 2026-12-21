@@ -7,9 +7,9 @@ enum SummaryPeriod: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .today: return "Bugün"
-        case .week: return "7 gün"
-        case .month: return "30 gün"
+        case .today: return String(localized: "Today")
+        case .week: return String(localized: "Last 7 days")
+        case .month: return String(localized: "Last 30 days")
         }
     }
 
@@ -29,11 +29,20 @@ struct SummaryMetric: Identifiable {
     let aggregation: SummaryAggregation
     var id: String { metric.rawValue }
     var title: String {
-        switch aggregation {
-        case .total: return "Toplam " + metric.title.lowercased(with: Locale(identifier: "tr"))
-        case .average: return "Ortalama " + metric.title.lowercased(with: Locale(identifier: "tr"))
-        case .latest: return "Son " + metric.title.lowercased(with: Locale(identifier: "tr"))
-        case .sleepDuration: return "Kaydedilen uyku süresi"
+        // Full phrases for the supported catalog prevent language-specific
+        // adjective order and case rules from leaking into other locales.
+        switch (metric, aggregation) {
+        case (.steps, .total): return String(localized: "Total steps")
+        case (.walkingRunningDistance, .total): return String(localized: "Total walking and running distance")
+        case (.activeEnergy, .total): return String(localized: "Total active energy")
+        case (.exerciseTime, .total): return String(localized: "Total exercise time")
+        case (.heartRate, .average): return String(localized: "Average heart rate")
+        case (.restingHeartRate, .average): return String(localized: "Average resting heart rate")
+        case (.hrv, .average): return String(localized: "Average heart rate variability (HRV)")
+        case (.sleep, .sleepDuration): return String(localized: "Recorded sleep duration")
+        case (.weight, .latest): return String(localized: "Latest weight")
+        case (.bodyFat, .latest): return String(localized: "Latest body fat percentage")
+        default: return metric.title
         }
     }
     static let catalog: [Self] = [
@@ -56,6 +65,59 @@ struct SummaryEntry: Identifiable {
     let unit: String
     let readFailed: Bool
     var id: String { definition.id }
+}
+
+/// Presentation only. Never use these formatted strings in JSON, CSV, upload
+/// bodies or permission transcripts. Values remain in the recorded source unit.
+enum SummaryDisplayFormatter {
+    static func value(_ value: Double, unit: String, locale: Locale = .current) -> String {
+        guard value.isFinite else { return "—" }
+        let number = NumberFormatter()
+        number.locale = locale
+        number.numberStyle = .decimal
+        number.minimumFractionDigits = 0
+        number.maximumFractionDigits = 2
+        number.usesGroupingSeparator = true
+
+        if unit == "%" {
+            number.numberStyle = .percent
+            number.minimumFractionDigits = 0
+            number.maximumFractionDigits = 2
+            // HealthKit export values already use 0...100 for percentages.
+            return number.string(from: NSNumber(value: value / 100)) ?? "—"
+        }
+
+        let dimension: Dimension?
+        switch unit {
+        case "km": dimension = UnitLength.kilometers
+        case "kg": dimension = UnitMass.kilograms
+        case "kcal": dimension = UnitEnergy.kilocalories
+        case "min": dimension = UnitDuration.minutes
+        // Milliseconds remain an unconverted SI symbol, with locale-formatted value.
+        default: dimension = nil
+        }
+        if let dimension {
+            let measurement = MeasurementFormatter()
+            measurement.locale = locale
+            measurement.unitOptions = .providedUnit
+            measurement.unitStyle = .short
+            measurement.numberFormatter = number
+            return measurement.string(from: Measurement(value: value, unit: dimension))
+        }
+        let formatted = number.string(from: NSNumber(value: value)) ?? "—"
+        if unit == "count" { return formatted }
+        if unit == "bpm" { return formatted + " " + String(localized: "beats/min") }
+        return formatted + " " + unit
+    }
+
+    static func interval(_ window: DateInterval, locale: Locale = .current) -> String {
+        let formatter = DateIntervalFormatter()
+        formatter.locale = locale
+        formatter.timeZone = .current
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: window.start, to: window.end)
+    }
 }
 
 enum SleepSummary {

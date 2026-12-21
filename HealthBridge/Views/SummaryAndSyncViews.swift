@@ -8,25 +8,27 @@ struct SummaryScreen: View {
     @State private var shareItem: LocalSummaryShareItem?
     @State private var shareFailed = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Sağlık verilerini özetle", systemImage: "chart.bar.xaxis")
+                    Label("Summarize health data", systemImage: "chart.bar.xaxis")
                         .font(.title2.bold())
                         .foregroundStyle(.tint)
-                    Text("Seçtiğin ölçümleri bugün, son 7 veya 30 gün için yalnızca bu cihazda hesapla. Özetler kendiliğinden başka bir hizmete gönderilmez.")
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Calculate selected measurements on this device only, for today or the last 7 or 30 days. Summaries are not sent automatically to another service.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Picker("Dönem", selection: $model.period) {
+                    Picker("Period", selection: $model.period) {
                         ForEach(SummaryPeriod.allCases) { period in
                             Text(period.title).tag(period)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    DisclosureGroup("Ölçümler (\(model.selection.count))") {
+                    .pickerStyle(.menu)
+                    DisclosureGroup("\(model.selection.count) measurements") {
                         ForEach(SummaryMetric.catalog) { definition in
-                            Toggle(definition.metric.title, isOn: Binding(
+                            Toggle(definition.title, isOn: Binding(
                                 get: { model.selection.contains(definition.metric) },
                                 set: { selected in
                                     if selected { model.selection.insert(definition.metric) }
@@ -39,7 +41,7 @@ struct SummaryScreen: View {
                     Button {
                         Task { await model.refresh() }
                     } label: {
-                        Label(model.busy ? "Hesaplanıyor…" : "Özeti hesapla", systemImage: "arrow.clockwise")
+                        Label(model.busy ? "Calculating…" : "Calculate summary", systemImage: "arrow.clockwise")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
@@ -56,21 +58,21 @@ struct SummaryScreen: View {
                 }
                 if let range = model.window, !model.entries.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("\(range.start.formatted(date: .abbreviated, time: .omitted)) – \(range.end.formatted(date: .abbreviated, time: .shortened))")
+                        Text(SummaryDisplayFormatter.interval(range, locale: locale))
                             .font(.caption).foregroundStyle(.secondary)
                         ForEach(model.entries) { entry in
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(entry.definition.title).font(.subheadline.weight(.medium))
                                     if entry.readFailed {
-                                        Text("Okunamadı").font(.caption).foregroundStyle(.orange)
+                                        Text("Could not read").font(.caption).foregroundStyle(.orange)
                                     } else if entry.value == nil {
-                                        Text("Kayıt veya okuma izni olmayabilir").font(.caption).foregroundStyle(.secondary)
+                                        Text("Records or read permission may be unavailable").font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
                                 if let value = entry.value {
-                                    Text(display(value, unit: entry.unit))
+                                    Text(SummaryDisplayFormatter.value(value, unit: entry.unit, locale: locale))
                                         .font(.headline.monospacedDigit())
                                         .multilineTextAlignment(.trailing)
                                 } else {
@@ -79,10 +81,10 @@ struct SummaryScreen: View {
                             }
                             if entry.id != model.entries.last?.id { Divider() }
                         }
-                        Text("Adım ve enerji gibi toplamlar HealthKit istatistiklerinden gelir; uyku, uyku olarak işaretlenmiş örtüşen sürelerin birleşimidir. Kaynak önceliği ve dönem sınırları nedeniyle Apple Sağlık ekranından farklı olabilir. Eksik ölçüm sıfır kabul edilmez.")
+                        Text("Totals such as steps and energy come from HealthKit statistics. Sleep is the union of overlapping intervals marked as asleep. Results may differ from Apple Health because of source priority and period boundaries. Missing measurements are not treated as zero.")
                             .font(.caption).foregroundStyle(.secondary)
                         sharePanel(range: range)
-                        Button("Özeti temizle", role: .destructive) { model.clear() }
+                        Button("Clear summary", role: .destructive) { model.clear() }
                             .font(.caption)
                     }
                     .padding(16)
@@ -117,12 +119,12 @@ struct SummaryScreen: View {
         return VStack(alignment: .leading, spacing: 10) {
             if !available.isEmpty {
                 Divider()
-                Label("Yalnızca özeti paylaş", systemImage: "square.and.arrow.up")
+                Label("Share summary only", systemImage: "square.and.arrow.up")
                     .font(.headline)
-                Text("Seçilen ölçümlerin hesaplanmış özeti, tarih aralığı ve okuma durumu paylaşılır. Ham kayıtlar veya cihaz bilgileri dahil edilmez. Alıcıyı iOS paylaşım ekranından sen seçersin. Bu işlem hassas kişisel veri içerebilir.")
+                Text("The calculated summary of selected measurements, date range and read status will be shared. Raw records and device information are not included. You choose the recipient in the iOS share sheet. This may include sensitive personal data.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(available) { metric in
-                    Toggle(metric.title, isOn: Binding(
+                    Toggle(model.entries.first(where: { $0.id == metric.rawValue })?.definition.title ?? metric.title, isOn: Binding(
                         get: { shareDraft.selected.contains(metric) },
                         set: { value in
                             shareDraft.setMetric(metric, enabled: value)
@@ -130,7 +132,7 @@ struct SummaryScreen: View {
                         }
                     ))
                 }
-                Toggle("Seçtiğim özeti paylaşmak istiyorum.", isOn: Binding(
+                Toggle("I want to share the selected summary.", isOn: Binding(
                     get: { shareDraft.canShare(resultID: model.resultID) },
                     set: { value in
                         shareDraft.setAccepted(value, resultID: model.resultID)
@@ -140,15 +142,15 @@ struct SummaryScreen: View {
                 Button {
                     openShare(expectedRange: range)
                 } label: {
-                    Label("Paylaşım ekranını aç", systemImage: "square.and.arrow.up")
+                    Label("Open share sheet", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .disabled(!shareDraft.canShare(resultID: model.resultID) || model.busy || shareItem != nil)
-                Text("Her paylaşım denemesi için yeniden seçim ve onay gerekir.")
+                Text("Each share attempt requires selecting and approving again.")
                     .font(.caption).foregroundStyle(.secondary)
                 if shareFailed {
-                    Text("Özet paylaşıma hazırlanamadı. Seçimini ve onayını yenile.")
+                    Text("The summary could not be prepared for sharing. Select and approve again.")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
@@ -176,10 +178,6 @@ struct SummaryScreen: View {
         shareFailed = false
     }
 
-    private func display(_ value: Double, unit: String) -> String {
-        let formatted = value.formatted(.number.precision(.fractionLength(0...2)))
-        return unit == "count" ? formatted : "\(formatted) \(unit)"
-    }
 }
 
 private struct LocalSummaryShareItem: Identifiable {
