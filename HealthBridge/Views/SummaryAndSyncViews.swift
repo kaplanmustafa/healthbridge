@@ -208,7 +208,7 @@ struct AutomaticSyncPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Automatic API transfer", systemImage: "arrow.triangle.2.circlepath")
                 .font(.headline)
-            Text("Son 48 saatin kayıtları, yalnızca onayladığın HTTPS sağlık hizmetine tekrar gönderilir. Alıcı UUID ile tekrarlanan kayıtları tekilleştirmelidir. Daha eski kayıtları manuel aktar; silinen kayıtlar otomatik yansıtılmaz.")
+            Text("Records from the last 48 hours are resent only to the HTTPS health service you approved. The recipient must deduplicate repeated records by UUID. Export older records manually; deleted records are not reflected automatically.")
                 .font(.caption).foregroundStyle(.secondary)
 
             if sync.enabled {
@@ -220,18 +220,32 @@ struct AutomaticSyncPanel: View {
                         .foregroundStyle(.orange).font(.subheadline.weight(.semibold))
                 }
                 if sync.hasValidLocalProfile, let profile = sync.profile {
-                    Text("Hedef: \(profile.endpoint)").font(.caption).textSelection(.enabled)
-                    DisclosureGroup("Onaylı veri türleri (\(profile.metrics.count))") {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Destination").font(.caption.weight(.semibold))
+                        Text(verbatim: profile.endpoint).font(.caption).textSelection(.enabled)
+                    }
+                    DisclosureGroup {
                         ForEach(HealthMetric.allCases.filter { profile.metrics.contains($0) }) { metric in
                             Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } label: {
+                        HStack {
+                            Text("Approved data types")
+                            Text(profile.metrics.count, format: .number)
                         }
                     }
                 }
                 if let last = sync.lastAttempt {
-                    Text("Son deneme: \(last.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Last attempt").font(.caption.weight(.semibold))
+                        Text(last.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                    }
                 }
                 if let success = sync.lastSuccess {
-                    Text("Son başarılı HTTP aktarımı: \(success.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Last successful HTTP transfer").font(.caption.weight(.semibold))
+                        Text(success.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                    }
                 }
                 if let warning = sync.scheduleWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -239,7 +253,7 @@ struct AutomaticSyncPanel: View {
                 Button {
                     Task { await sync.runIfDue(force: true) }
                 } label: {
-                    Label(sync.running ? "Transferring…" : "Sync now", systemImage: "arrow.clockwise")
+                    Label(sync.running ? String(localized: "Transferring…") : String(localized: "Sync now"), systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -250,23 +264,31 @@ struct AutomaticSyncPanel: View {
                     model.stopAutomaticSync()
                 }
                 .buttonStyle(.bordered)
-                Text("Durdurmak gelecekteki gönderimleri iptal eder; başlamış bir HTTP isteği karşı tarafa ulaşmış olabilir.")
+                Text("Stopping cancels future transfers; an HTTP request already started may have reached the recipient.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("Off").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 if let endpoint = try? EndpointValidator.url(from: model.endpoint) {
-                    Text("Hedef: \(endpoint.absoluteString)").font(.caption).textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Destination").font(.caption.weight(.semibold))
+                        Text(verbatim: endpoint.absoluteString).font(.caption).textSelection(.enabled)
+                    }
                 } else {
                     Text("Enter a valid HTTPS address first.").font(.caption)
                 }
-                Text("Otomatik aktarım için Bearer anahtarı zorunludur. Aktarım sekmesindeki seçili türler bu izne sabitlenir.")
+                Text("Automatic transfer requires a Bearer token. The data types selected on the manual export screen are fixed to this permission.")
                     .font(.caption).foregroundStyle(.secondary)
-                DisclosureGroup("Gönderilecek veri türleri (\(model.selected.count))") {
+                DisclosureGroup {
                     ForEach(HealthMetric.available.filter { model.selected.contains($0) }) { metric in
                         Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
                     }
+                } label: {
+                    HStack {
+                        Text("Data types to send")
+                        Text(model.selected.count, format: .number)
+                    }
                 }
-                Toggle("Bu hedefin sağlık/fitness hizmeti olduğunu ve listelenen verilerin düzenli olarak gönderilmesini onaylıyorum.", isOn: $accepted)
+                Toggle("I confirm that this destination is a health or fitness service and consent to sending the listed data regularly.", isOn: $accepted)
                     .font(.subheadline)
                 Button {
                     let consent = accepted
@@ -284,7 +306,7 @@ struct AutomaticSyncPanel: View {
             if let status = sync.status {
                 Text(status.message).font(.caption).foregroundStyle(.secondary)
             }
-            Text("Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır.")
+            Text("Retries occur roughly every 6 hours, or about 1 hour after an error. iOS determines background scheduling; transfers may be delayed when the device is locked or the app is force-quit. Changing the destination or token disables automatic permission.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)

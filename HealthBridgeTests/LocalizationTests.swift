@@ -117,4 +117,22 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "\(one) data types selected", bundle: bundle, locale: locale), "1 data type selected")
         XCTAssertEqual(String(localized: "\(three) data types selected", bundle: bundle, locale: locale), "3 data types selected")
     }
+
+    func testLocalizedApplicationErrorsPreserveDiagnosticCodes() throws {
+        let http = try XCTUnwrap(HealthBridgeError.httpError(403).errorDescription)
+        XCTAssertTrue(http.contains("HTTP 403"))
+        let keychain = try XCTUnwrap(HealthBridgeError.keychainFailure(-25300).errorDescription)
+        XCTAssertTrue(keychain.contains("-25300"))
+        let metric = try XCTUnwrap(HealthBridgeError.unsupportedMetric("fixture").errorDescription)
+        XCTAssertTrue(metric.contains("fixture"))
+    }
+
+    func testCompiledGermanAndArabicConnectionLabels() throws {
+        let expected = ["de": "Verbindung speichern", "ar": "حفظ الاتصال"]
+        for (language, translation) in expected {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "Save connection", value: nil, table: nil), translation)
+        }
+    }
 }

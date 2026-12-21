@@ -88,21 +88,21 @@ enum HealthBridgeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "Apple Sağlık bu cihazda kullanılamıyor."
-        case .invalidRange: return "Başlangıç tarihi bitiş tarihinden sonra olamaz."
-        case .emptySelection: return "En az bir veri türü seç."
-        case .noRecords: return "Aktarılabilecek kayıt bulunamadı. Tarih aralığını ve Sağlık izinlerini kontrol et."
-        case .tooManyRecords: return "100.000 kayıt sınırı aşıldı. Tarih aralığını veya veri türlerini azaltıp tekrar dene; hiçbir kayıt sessizce atlanmadı."
-        case .tooManySeriesPoints: return "200.000 seri ölçümü sınırı aşıldı (EKG, GPS veya kalp atımları). Daha kısa bir tarih aralığı seç; hiçbir seri sessizce kesilmedi."
-        case .incompatibleUnit(let name): return "\(name) ölçümünün birimi dönüştürülemedi."
-        case .unsupportedMetric(let name): return "\(name) bu cihazda okunamıyor."
-        case .invalidEndpoint: return "Geçerli bir HTTPS API adresi gir. Adreste kullanıcı adı, parola, sorgu veya parça (#) bulunmamalı."
-        case .syntheticPreviewOnly: return "Bu bulut adresi yalnızca sentetik test verileri içindir. Gerçek sağlık verileri gönderilemez; Bulut önizleme bölümünü kullan."
-        case .invalidToken: return "Erişim anahtarı geçersiz karakterler içeriyor."
-        case .missingConsent: return "Gönderimden önce hedef hizmeti ve paylaşım iznini onayla."
-        case .invalidResponse: return "Sunucudan geçerli bir HTTP yanıtı alınamadı."
-        case .httpError(let code): return "Aktarım tamamlanamadı. Sunucu HTTP \(code) yanıtı verdi."
-        case .keychainFailure(let code): return "Erişim anahtarı güvenli alanda işlenemedi (\(code))."
+        case .unavailable: return String(localized: "Apple Health is unavailable on this device.")
+        case .invalidRange: return String(localized: "The start date cannot be after the end date.")
+        case .emptySelection: return String(localized: "Select at least one data type.")
+        case .noRecords: return String(localized: "No transferable records were found. Check the date range and Health permissions.")
+        case .tooManyRecords: return String(localized: "The 100,000-record limit was exceeded. Reduce the date range or data types and try again; no records were silently omitted.")
+        case .tooManySeriesPoints: return String(localized: "The 200,000 series-point limit was exceeded (ECG, GPS or heartbeats). Choose a shorter date range; no series was silently truncated.")
+        case .incompatibleUnit(let name): return String(localized: "The measurement unit could not be converted.") + " (" + name + ")"
+        case .unsupportedMetric(let name): return String(localized: "This measurement cannot be read on this device.") + " (" + name + ")"
+        case .invalidEndpoint: return String(localized: "Enter a valid HTTPS API address. It must not contain a username, password, query or fragment (#).")
+        case .syntheticPreviewOnly: return String(localized: "This cloud address is for synthetic test data only. Real health data cannot be sent; use Cloud Preview.")
+        case .invalidToken: return String(localized: "The access token contains invalid characters.")
+        case .missingConsent: return String(localized: "Confirm the destination service and sharing permission before sending.")
+        case .invalidResponse: return String(localized: "No valid HTTP response was received from the server.")
+        case .httpError(let code): return String(localized: "Transfer could not be completed. Server response") + ": HTTP " + String(code)
+        case .keychainFailure(let code): return String(localized: "The access token could not be processed securely.") + " (" + String(code) + ")"
         }
     }
 }

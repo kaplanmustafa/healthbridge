@@ -186,7 +186,7 @@ final class HealthSummaryService {
     private func statistic(_ definition: SummaryMetric, window: DateInterval) async throws -> Double? {
         guard let type = definition.metric.sampleType as? HKQuantityType,
               let measurement = definition.metric.measurement else {
-            throw HealthBridgeError.unsupportedMetric(definition.metric.title)
+            throw HealthBridgeError.unsupportedMetric(definition.metric.displayTitle)
         }
         let options: HKStatisticsOptions
         switch definition.aggregation {

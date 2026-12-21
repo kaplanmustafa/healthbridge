@@ -426,51 +426,56 @@ private struct IntegrationScreen: View {
                 #endif
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Bağlantı bilgileri", icon: "link")
-                    Text("HTTPS uç noktası").font(.caption.weight(.semibold))
+                    sectionTitle("Connection details", icon: "link")
+                    Text("HTTPS endpoint").font(.caption.weight(.semibold))
                     TextField("https://example.com/api/health", text: $model.endpoint)
                         .textContentType(.URL)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .textFieldStyle(.roundedBorder)
-                    Text("Bearer anahtarı (isteğe bağlı)").font(.caption.weight(.semibold))
-                    SecureField("Erişim anahtarı", text: $model.token)
+                    Text("Bearer token (optional)").font(.caption.weight(.semibold))
+                    SecureField("Access token", text: $model.token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
                     if let url = try? EndpointValidator.url(from: model.endpoint), EndpointValidator.isPreviewHost(url) {
-                        Label("Bu test adresine gerçek kayıt gönderilemez.", systemImage: "exclamationmark.shield")
+                        Label("Real records cannot be sent to this test address.", systemImage: "exclamationmark.shield")
                             .font(.caption).foregroundStyle(.orange)
                     }
-                    Button("Bağlantıyı kaydet") { model.saveConnection() }
+                    Button("Save connection") { model.saveConnection() }
                         .buttonStyle(.bordered)
                         .disabled((try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
-                    Button("Bağlantıyı kaldır", role: .destructive) { confirmReset = true }
+                    Button("Remove connection", role: .destructive) { confirmReset = true }
                         .font(.caption)
-                    Text("Anahtar bu iPhone'un Keychain alanında saklanır. Kaydetme işlemi veri göndermez.")
+                    Text("The token is stored in this iPhone’s Keychain. Saving does not send data.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .cardStyle()
                 .disabled(model.busy)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    sectionTitle("Gönderim", icon: "paperplane")
+                    sectionTitle("Send", icon: "paperplane")
                     if model.ready || (model.busy && model.export != nil) {
-                        Text("\(model.recordCount.formatted()) kayıt • JSON")
-                            .font(.title3.bold())
-                        if let url = try? EndpointValidator.url(from: model.endpoint) {
-                            Text("Hedef: \(url.absoluteString)")
-                                .font(.caption).textSelection(.enabled)
-                                .foregroundStyle(.secondary)
+                        HStack {
+                            Text("\(model.recordCount) records").font(.title3.bold())
+                            Text(verbatim: "JSON").font(.caption)
                         }
-                        Toggle("Bu hedefin bir sağlık/fitness hizmeti olduğunu ve seçilen sağlık verilerimi işlemesini onaylıyorum.", isOn: $model.consent)
+                        if let url = try? EndpointValidator.url(from: model.endpoint) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Destination").font(.caption.weight(.semibold))
+                                Text(verbatim: url.absoluteString)
+                                    .font(.caption).textSelection(.enabled)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Toggle("I confirm that this destination is a health or fitness service and consent to its processing of my selected health data.", isOn: $model.consent)
                             .font(.subheadline)
                             .disabled(model.busy)
                         Button {
                             Task { await model.send() }
                         } label: {
-                            Label(model.busy ? "Gönderiliyor…" : "Onayla ve gönder", systemImage: "paperplane.fill")
+                            Label(model.busy ? String(localized: "Sending…") : String(localized: "Confirm and send"), systemImage: "paperplane.fill")
                                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent)
@@ -486,7 +491,7 @@ private struct IntegrationScreen: View {
                         Label(status, systemImage: "checkmark.circle.fill")
                             .font(.subheadline).foregroundStyle(.green)
                     }
-                    Text("Manuel gönderim yalnızca bu düğmeye bastığında yapılır. Başarılı HTTP yanıtı, hedefin verileri doğru şekilde işlediğini tek başına garanti etmez.")
+                    Text("Manual transfer occurs only when you press this button. A successful HTTP response alone does not guarantee that the destination processed the data correctly.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .cardStyle()
@@ -500,9 +505,9 @@ private struct IntegrationScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
-        .confirmationDialog("Bağlantı ayarları silinsin mi?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Bağlantıyı sil", role: .destructive) { model.clearConnection() }
-            Button("Vazgeç", role: .cancel) {}
+        .confirmationDialog("Remove connection settings?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Delete connection", role: .destructive) { model.clearConnection() }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -570,7 +575,8 @@ private struct PrivacyScreen: View {
                         .font(.subheadline)
                     Text("API aracında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Otomatik aktarımın hedefi, anahtarı ve veri türleri cihazın Keychain alanında saklanır. İzin Bağlantı ekranından kaldırılabilir. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz.")
                         .font(.subheadline)
-                    Text("Sürüm 1.2 • HealthBridge").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 .cardStyle()
             }

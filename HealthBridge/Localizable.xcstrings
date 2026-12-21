@@ -10319,6 +10319,2801 @@
           }
         }
       }
+    },
+    "Connection details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection details"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantı bilgileri"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindungsdetails"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informations de connexion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de conexión"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati di connessione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dados da conexão"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفاصيل الاتصال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続情報"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接详情"
+          }
+        }
+      }
+    },
+    "HTTPS endpoint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS endpoint"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS uç noktası"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS-Endpunkt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point de terminaison HTTPS"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto de conexión HTTPS"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endpoint HTTPS"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endpoint HTTPS"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقطة اتصال HTTPS"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS エンドポイント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS 端点"
+          }
+        }
+      }
+    },
+    "Bearer token (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer token (optional)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer anahtarı (isteğe bağlı)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer-Token (optional)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeton Bearer (facultatif)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token Bearer (opcional)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token Bearer (facoltativo)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token Bearer (opcional)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز Bearer (اختياري)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer トークン（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer 令牌（可选）"
+          }
+        }
+      }
+    },
+    "Access token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access token"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim anahtarı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugriffstoken"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeton d’accès"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de acceso"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token di accesso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de acesso"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز الوصول"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセストークン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问令牌"
+          }
+        }
+      }
+    },
+    "Real records cannot be sent to this test address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Real records cannot be sent to this test address."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu test adresine gerçek kayıt gönderilemez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "An diese Testadresse können keine echten Datensätze gesendet werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aucune donnée réelle ne peut être envoyée à cette adresse de test."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se pueden enviar registros reales a esta dirección de prueba."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non è possibile inviare dati reali a questo indirizzo di test."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Registros reais não podem ser enviados para este endereço de teste."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لا يمكن إرسال سجلات حقيقية إلى عنوان الاختبار هذا."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このテスト用アドレスには実際の記録を送信できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法将真实记录发送到此测试地址。"
+          }
+        }
+      }
+    },
+    "Save connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save connection"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantıyı kaydet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung speichern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer la connexion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar conexión"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva connessione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar conexão"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ الاتصال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続を保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存连接"
+          }
+        }
+      }
+    },
+    "Remove connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove connection"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantıyı kaldır"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung entfernen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la connexion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar conexión"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi connessione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover conexão"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة الاتصال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続を削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除连接"
+          }
+        }
+      }
+    },
+    "The token is stored in this iPhone’s Keychain. Saving does not send data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "The token is stored in this iPhone’s Keychain. Saving does not send data."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar bu iPhone'un Keychain alanında saklanır. Kaydetme işlemi veri göndermez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das Token wird im Schlüsselbund dieses iPhones gespeichert. Beim Speichern werden keine Daten gesendet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le jeton est stocké dans le trousseau de cet iPhone. L’enregistrement n’envoie aucune donnée."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "El token se guarda en el llavero de este iPhone. Guardar no envía datos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il token è conservato nel portachiavi di questo iPhone. Il salvataggio non invia dati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O token é armazenado nas Chaves deste iPhone. Salvar não envia dados."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يُحفظ الرمز في سلسلة مفاتيح iPhone هذا. لا يؤدي الحفظ إلى إرسال بيانات."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "トークンはこの iPhone のキーチェーンに保存されます。保存時にデータは送信されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "令牌保存在此 iPhone 的钥匙串中。保存不会发送数据。"
+          }
+        }
+      }
+    },
+    "Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderim"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envío"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envio"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإرسال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送"
+          }
+        }
+      }
+    },
+    "Destination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hedef"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destino"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destinazione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destino"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوجهة"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信先"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标"
+          }
+        }
+      }
+    },
+    "I confirm that this destination is a health or fitness service and consent to its processing of my selected health data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I confirm that this destination is a health or fitness service and consent to its processing of my selected health data."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hedefin bir sağlık/fitness hizmeti olduğunu ve seçilen sağlık verilerimi işlemesini onaylıyorum."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ich bestätige, dass dieses Ziel ein Gesundheits- oder Fitnessdienst ist, und stimme der Verarbeitung meiner ausgewählten Gesundheitsdaten durch diesen Dienst zu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Je confirme que cette destination est un service de santé ou de fitness et consens à ce qu’il traite mes données de santé sélectionnées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirmo que este destino es un servicio de salud o fitness y autorizo el tratamiento de mis datos de salud seleccionados por parte de este servicio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confermo che questa destinazione è un servizio di salute o fitness e acconsento al trattamento dei miei dati sanitari selezionati da parte del servizio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirmo que este destino é um serviço de saúde ou fitness e consinto com o processamento dos meus dados de saúde selecionados por esse serviço."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "أؤكد أن هذه الوجهة خدمة صحية أو لياقة بدنية وأوافق على معالجتها لبياناتي الصحية المحددة."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "この送信先がヘルスまたはフィットネスサービスであることを確認し、選択した健康データをそのサービスが処理することに同意します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "我确认此目标为健康或健身服务，并同意其处理我所选的健康数据。"
+          }
+        }
+      }
+    },
+    "Sending…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderiliyor…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gesendet…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi en cours…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio in corso…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الإرسال…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在发送…"
+          }
+        }
+      }
+    },
+    "Confirm and send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm and send"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onayla ve gönder"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätigen und senden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmer et envoyer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar y enviar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferma e invia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar e enviar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأكيد وإرسال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認して送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认并发送"
+          }
+        }
+      }
+    },
+    "Manual transfer occurs only when you press this button. A successful HTTP response alone does not guarantee that the destination processed the data correctly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Manual transfer occurs only when you press this button. A successful HTTP response alone does not guarantee that the destination processed the data correctly."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuel gönderim yalnızca bu düğmeye bastığında yapılır. Başarılı HTTP yanıtı, hedefin verileri doğru şekilde işlediğini tek başına garanti etmez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Die manuelle Übertragung erfolgt nur, wenn du diese Schaltfläche drückst. Eine erfolgreiche HTTP-Antwort allein garantiert nicht, dass das Ziel die Daten korrekt verarbeitet hat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le transfert manuel n’a lieu que lorsque vous appuyez sur ce bouton. Une réponse HTTP réussie ne garantit pas à elle seule que la destination a traité correctement les données."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La transferencia manual solo se realiza al pulsar este botón. Una respuesta HTTP exitosa no garantiza por sí sola que el destino haya procesado los datos correctamente."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il trasferimento manuale avviene solo quando premi questo pulsante. Una risposta HTTP positiva, da sola, non garantisce che la destinazione abbia elaborato correttamente i dati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A transferência manual ocorre apenas quando você pressiona este botão. Uma resposta HTTP bem-sucedida, por si só, não garante que o destino tenha processado os dados corretamente."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لا يحدث النقل اليدوي إلا عند الضغط على هذا الزر. ولا يضمن رد HTTP الناجح وحده أن الوجهة عالجت البيانات بشكل صحيح."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "手動転送はこのボタンを押した場合にのみ行われます。HTTP の応答が成功しても、それだけでは送信先がデータを正しく処理したことは保証されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "只有按下此按钮才会进行手动传输。HTTP 响应成功本身不保证目标已正确处理数据。"
+          }
+        }
+      }
+    },
+    "Remove connection settings?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove connection settings?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantı ayarları silinsin mi?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindungseinstellungen entfernen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer les réglages de connexion ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar los ajustes de conexión?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere le impostazioni di connessione?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover os ajustes da conexão?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد إزالة إعدادات الاتصال؟"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続設定を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除连接设置？"
+          }
+        }
+      }
+    },
+    "Delete connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete connection"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantıyı sil"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindung löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la connexion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar conexión"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina connessione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir conexão"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الاتصال"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続を消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除连接"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vazgeç"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbrechen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "Records from the last 48 hours are resent only to the HTTPS health service you approved. The recipient must deduplicate repeated records by UUID. Export older records manually; deleted records are not reflected automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Records from the last 48 hours are resent only to the HTTPS health service you approved. The recipient must deduplicate repeated records by UUID. Export older records manually; deleted records are not reflected automatically."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son 48 saatin kayıtları, yalnızca onayladığın HTTPS sağlık hizmetine tekrar gönderilir. Alıcı UUID ile tekrarlanan kayıtları tekilleştirmelidir. Daha eski kayıtları manuel aktar; silinen kayıtlar otomatik yansıtılmaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Datensätze der letzten 48 Stunden werden nur erneut an den von dir genehmigten HTTPS-Gesundheitsdienst gesendet. Der Empfänger muss wiederholte Datensätze anhand der UUID deduplizieren. Exportiere ältere Datensätze manuell; gelöschte Datensätze werden nicht automatisch berücksichtigt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les données des dernières 48 heures sont renvoyées uniquement au service de santé HTTPS que vous avez approuvé. Le destinataire doit dédupliquer les données répétées à l’aide de leur UUID. Exportez manuellement les données plus anciennes ; les suppressions ne sont pas répercutées automatiquement."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Los registros de las últimas 48 horas se reenvían únicamente al servicio de salud HTTPS que aprobaste. El destinatario debe deduplicar los registros repetidos mediante UUID. Exporta los registros anteriores manualmente; los registros eliminados no se reflejan automáticamente."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I dati delle ultime 48 ore vengono inviati nuovamente solo al servizio sanitario HTTPS da te approvato. Il destinatario deve deduplicare i dati ripetuti tramite UUID. Esporta manualmente i dati più vecchi; quelli eliminati non vengono aggiornati automaticamente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Os registros das últimas 48 horas são reenviados apenas ao serviço de saúde HTTPS que você aprovou. O destinatário deve deduplicar registros repetidos por UUID. Exporte registros mais antigos manualmente; exclusões não são refletidas automaticamente."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تُعاد إرسال سجلات آخر 48 ساعة فقط إلى الخدمة الصحية عبر HTTPS التي وافقت عليها. يجب على المستلم إزالة التكرارات باستخدام UUID. صدّر السجلات الأقدم يدويًا؛ ولا تنعكس السجلات المحذوفة تلقائيًا."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "過去48時間の記録は、承認した HTTPS ヘルスサービスにのみ再送信されます。受信先では UUID に基づいて重複記録を除外する必要があります。それ以前の記録は手動でエクスポートしてください。削除された記録は自動反映されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "最近 48 小时的记录只会重新发送至你批准的 HTTPS 健康服务。接收方必须按 UUID 去重。较早记录需手动导出；已删除记录不会自动同步。"
+          }
+        }
+      }
+    },
+    "Approved data types": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved data types"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onaylı veri türleri"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genehmigte Datentypen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Types de données approuvés"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos de datos aprobados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipi di dati approvati"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos de dados aprovados"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنواع البيانات الموافق عليها"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認済みデータタイプ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已批准的数据类型"
+          }
+        }
+      }
+    },
+    "Last attempt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last attempt"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son deneme"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzter Versuch"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière tentative"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último intento"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimo tentativo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última tentativa"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر محاولة"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後の試行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次尝试"
+          }
+        }
+      }
+    },
+    "Last successful HTTP transfer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last successful HTTP transfer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son başarılı HTTP aktarımı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte erfolgreiche HTTP-Übertragung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernier transfert HTTP réussi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última transferencia HTTP exitosa"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimo trasferimento HTTP riuscito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última transferência HTTP bem-sucedida"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخر نقل HTTP ناجح"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に成功した HTTP 転送"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次成功的 HTTP 传输"
+          }
+        }
+      }
+    },
+    "Stopping cancels future transfers; an HTTP request already started may have reached the recipient.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Stopping cancels future transfers; an HTTP request already started may have reached the recipient."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durdurmak gelecekteki gönderimleri iptal eder; başlamış bir HTTP isteği karşı tarafa ulaşmış olabilir."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das Stoppen bricht künftige Übertragungen ab; eine bereits gestartete HTTP-Anfrage kann den Empfänger erreicht haben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’arrêt annule les futurs transferts ; une requête HTTP déjà lancée peut avoir atteint le destinataire."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Detener cancela las transferencias futuras; una solicitud HTTP ya iniciada puede haber llegado al destinatario."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’interruzione annulla i trasferimenti futuri; una richiesta HTTP già avviata potrebbe aver raggiunto il destinatario."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Parar cancela as transferências futuras; uma solicitação HTTP já iniciada pode ter chegado ao destinatário."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يؤدي الإيقاف إلى إلغاء النقل المستقبلي؛ وقد يكون طلب HTTP الذي بدأ بالفعل قد وصل إلى المستلم."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "停止すると今後の転送が取り消されます。開始済みの HTTP リクエストは受信先に届いている可能性があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "停止会取消未来的传输；已发起的 HTTP 请求可能已到达接收方。"
+          }
+        }
+      }
+    },
+    "Automatic transfer requires a Bearer token. The data types selected on the manual export screen are fixed to this permission.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatic transfer requires a Bearer token. The data types selected on the manual export screen are fixed to this permission."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatik aktarım için Bearer anahtarı zorunludur. Manuel aktarım ekranındaki seçili türler bu izne sabitlenir."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Für die automatische Übertragung ist ein Bearer-Token erforderlich. Die auf dem manuellen Exportbildschirm ausgewählten Datentypen werden an diese Berechtigung gebunden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le transfert automatique nécessite un jeton Bearer. Les types sélectionnés sur l’écran d’exportation manuelle sont associés à cette autorisation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La transferencia automática requiere un token Bearer. Los tipos seleccionados en la pantalla de exportación manual quedan vinculados a este permiso."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il trasferimento automatico richiede un token Bearer. I tipi selezionati nella schermata di esportazione manuale vengono associati a questa autorizzazione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A transferência automática exige um token Bearer. Os tipos selecionados na tela de exportação manual são vinculados a essa permissão."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يتطلب النقل التلقائي رمز Bearer. ترتبط أنواع البيانات المحددة في شاشة التصدير اليدوي بهذا الإذن."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動転送には Bearer トークンが必要です。手動エクスポート画面で選択したデータタイプがこの許可に固定されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自动传输需要 Bearer 令牌。手动导出界面中选择的数据类型会绑定到此权限。"
+          }
+        }
+      }
+    },
+    "Data types to send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data types to send"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderilecek veri türleri"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu sendende Datentypen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Types de données à envoyer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos de datos que se enviarán"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipi di dati da inviare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos de dados a enviar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنواع البيانات المراد إرسالها"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信するデータタイプ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待发送的数据类型"
+          }
+        }
+      }
+    },
+    "I confirm that this destination is a health or fitness service and consent to sending the listed data regularly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I confirm that this destination is a health or fitness service and consent to sending the listed data regularly."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hedefin sağlık/fitness hizmeti olduğunu ve listelenen verilerin düzenli olarak gönderilmesini onaylıyorum."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ich bestätige, dass dieses Ziel ein Gesundheits- oder Fitnessdienst ist, und stimme der regelmäßigen Übertragung der aufgeführten Daten zu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Je confirme que cette destination est un service de santé ou de fitness et consens à l’envoi régulier des données listées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirmo que este destino es un servicio de salud o fitness y consiento el envío periódico de los datos indicados."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confermo che questa destinazione è un servizio di salute o fitness e acconsento all’invio regolare dei dati elencati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirmo que este destino é um serviço de saúde ou fitness e consinto com o envio periódico dos dados listados."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "أؤكد أن هذه الوجهة خدمة صحية أو لياقة بدنية وأوافق على إرسال البيانات المدرجة بانتظام."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "この送信先がヘルスまたはフィットネスサービスであることを確認し、一覧にあるデータを定期的に送信することに同意します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "我确认此目标为健康或健身服务，并同意定期发送所列数据。"
+          }
+        }
+      }
+    },
+    "Retries occur roughly every 6 hours, or about 1 hour after an error. iOS determines background scheduling; transfers may be delayed when the device is locked or the app is force-quit. Changing the destination or token disables automatic permission.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Retries occur roughly every 6 hours, or about 1 hour after an error. iOS determines background scheduling; transfers may be delayed when the device is locked or the app is force-quit. Changing the destination or token disables automatic permission."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Erneute Versuche erfolgen etwa alle 6 Stunden oder etwa 1 Stunde nach einem Fehler. iOS bestimmt die Hintergrundplanung; bei gesperrtem Gerät oder erzwungenem Beenden der App können Übertragungen verzögert sein. Eine Änderung des Ziels oder Tokens deaktiviert die automatische Berechtigung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les nouvelles tentatives ont lieu environ toutes les 6 heures, ou environ 1 heure après une erreur. iOS détermine la planification en arrière-plan ; les transferts peuvent être retardés si l’appareil est verrouillé ou si l’app est fermée de force. Modifier la destination ou le jeton désactive l’autorisation automatique."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Los reintentos se realizan aproximadamente cada 6 horas, o cerca de 1 hora después de un error. iOS determina la programación en segundo plano; las transferencias pueden retrasarse si el dispositivo está bloqueado o se fuerza el cierre de la app. Cambiar el destino o el token desactiva el permiso automático."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I tentativi vengono ripetuti circa ogni 6 ore, oppure circa 1 ora dopo un errore. iOS determina la pianificazione in background; i trasferimenti possono essere ritardati se il dispositivo è bloccato o l’app viene chiusa forzatamente. Cambiare destinazione o token disabilita l’autorizzazione automatica."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "As novas tentativas ocorrem aproximadamente a cada 6 horas, ou cerca de 1 hora após um erro. O iOS determina o agendamento em segundo plano; as transferências podem atrasar se o dispositivo estiver bloqueado ou o app for fechado à força. Alterar o destino ou o token desativa a permissão automática."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تُعاد المحاولة كل 6 ساعات تقريبًا أو بعد نحو ساعة من حدوث خطأ. يحدد iOS الجدولة في الخلفية؛ وقد يتأخر النقل إذا كان الجهاز مقفلًا أو أُغلق التطبيق بالقوة. يؤدي تغيير الوجهة أو الرمز إلى تعطيل الإذن التلقائي."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "通常は約6時間ごと、エラー後は約1時間後に再試行します。バックグラウンドの実行時期は iOS が決定します。デバイスがロックされている場合やアプリを強制終了した場合は遅れることがあります。送信先やトークンの変更により自動転送の許可が無効になります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "通常约每 6 小时重试，发生错误后约 1 小时重试。后台调度由 iOS 决定；设备锁定或应用被强制退出时，传输可能延迟。更改目标或令牌会停用自动传输权限。"
+          }
+        }
+      }
+    },
+    "Connection settings saved. This save did not send any health records.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connection settings saved. This save did not send any health records."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantı ayarları kaydedildi. Bu kaydetme işlemi hiçbir sağlık kaydı göndermedi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Verbindungseinstellungen gespeichert. Bei diesem Speichervorgang wurden keine Gesundheitsdaten gesendet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Réglages de connexion enregistrés. Cet enregistrement n’a envoyé aucune donnée de santé."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ajustes de conexión guardados. Esta acción no envió ningún registro de salud."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Impostazioni di connessione salvate. Questa operazione non ha inviato alcun dato sanitario."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ajustes da conexão salvos. Esta operação não enviou nenhum registro de saúde."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تم حفظ إعدادات الاتصال. لم تؤدِ عملية الحفظ هذه إلى إرسال أي سجلات صحية."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "接続設定を保存しました。この保存操作で健康記録は送信されていません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "连接设置已保存。此次保存未发送任何健康记录。"
+          }
+        }
+      }
+    },
+    "Automatic transfer was disabled, but the saved token could not be deleted. Try removing it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatic transfer was disabled, but the saved token could not be deleted. Try removing it again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatik aktarım devre dışı bırakıldı, ancak kayıtlı anahtar silinemedi. Tekrar kaldırmayı dene."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Die automatische Übertragung wurde deaktiviert, aber das gespeicherte Token konnte nicht gelöscht werden. Versuche erneut, es zu entfernen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le transfert automatique a été désactivé, mais le jeton enregistré n’a pas pu être supprimé. Réessayez de le supprimer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La transferencia automática se desactivó, pero no se pudo eliminar el token guardado. Intenta eliminarlo de nuevo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il trasferimento automatico è stato disattivato, ma non è stato possibile eliminare il token salvato. Prova a rimuoverlo di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A transferência automática foi desativada, mas não foi possível excluir o token salvo. Tente removê-lo novamente."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تم تعطيل النقل التلقائي، لكن تعذر حذف الرمز المحفوظ. حاول إزالته مرة أخرى."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動転送は無効になりましたが、保存済みトークンを削除できませんでした。もう一度削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自动传输已停用，但无法删除已保存的令牌。请再次尝试移除。"
+          }
+        }
+      }
+    },
+    "Apple Health is unavailable on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health is unavailable on this device."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Sağlık bu cihazda kullanılamıyor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health ist auf diesem Gerät nicht verfügbar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Santé n’est pas disponible sur cet appareil."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Salud no está disponible en este dispositivo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Salute non è disponibile su questo dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Saúde não está disponível neste dispositivo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health غير متاح على هذا الجهاز."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでは Apple ヘルスケアを利用できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上无法使用 Apple 健康。"
+          }
+        }
+      }
+    },
+    "The start date cannot be after the end date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start date cannot be after the end date."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç tarihi bitiş tarihinden sonra olamaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Startdatum darf nicht nach dem Enddatum liegen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La date de début ne peut pas être postérieure à la date de fin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fecha de inicio no puede ser posterior a la fecha de fin."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La data iniziale non può essere successiva alla data finale."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A data inicial não pode ser posterior à data final."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن أن يكون تاريخ البدء بعد تاريخ الانتهاء."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始日は終了日より後に設定できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日期不能晚于结束日期。"
+          }
+        }
+      }
+    },
+    "Select at least one data type.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select at least one data type."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En az bir veri türü seç."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle mindestens einen Datentyp aus."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez au moins un type de données."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona al menos un tipo de dato."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona almeno un tipo di dato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecione pelo menos um tipo de dado."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر نوع بيانات واحدًا على الأقل."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "少なくとも1種類のデータを選択してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请至少选择一种数据类型。"
+          }
+        }
+      }
+    },
+    "No transferable records were found. Check the date range and Health permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No transferable records were found. Check the date range and Health permissions."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarılabilecek kayıt bulunamadı. Tarih aralığını ve Sağlık izinlerini kontrol et."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Keine übertragbaren Datensätze gefunden. Prüfe den Zeitraum und die Health-Berechtigungen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aucune donnée transférable n’a été trouvée. Vérifiez la plage de dates et les autorisations Santé."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No se encontraron registros transferibles. Comprueba el intervalo de fechas y los permisos de Salud."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non sono stati trovati dati trasferibili. Controlla l’intervallo di date e le autorizzazioni di Salute."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nenhum registro transferível foi encontrado. Verifique o intervalo de datas e as permissões de Saúde."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لم يتم العثور على سجلات قابلة للنقل. تحقق من نطاق التاريخ وأذونات تطبيق الصحة."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "転送可能な記録が見つかりませんでした。日付範囲とヘルスケアの許可を確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到可传输的记录。请检查日期范围和健康权限。"
+          }
+        }
+      }
+    },
+    "The 100,000-record limit was exceeded. Reduce the date range or data types and try again; no records were silently omitted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The 100,000-record limit was exceeded. Reduce the date range or data types and try again; no records were silently omitted."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100.000 kayıt sınırı aşıldı. Tarih aralığını veya veri türlerini azaltıp tekrar dene; hiçbir kayıt sessizce atlanmadı."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Limit von 100.000 Datensätzen wurde überschritten. Verkürze den Zeitraum oder reduziere die Datentypen und versuche es erneut; keine Datensätze wurden stillschweigend ausgelassen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La limite de 100 000 données a été dépassée. Réduisez la plage de dates ou les types de données et réessayez ; aucune donnée n’a été omise sans avertissement."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se superó el límite de 100.000 registros. Reduce el intervalo de fechas o los tipos de datos y vuelve a intentarlo; no se omitió ningún registro silenciosamente."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È stato superato il limite di 100.000 dati. Riduci l’intervallo di date o i tipi di dati e riprova; nessun dato è stato omesso in modo silenzioso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O limite de 100.000 registros foi excedido. Reduza o intervalo de datas ou os tipos de dados e tente novamente; nenhum registro foi omitido silenciosamente."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تجاوز حد ١٠٠٬٠٠٠ سجل. قلل نطاق التاريخ أو أنواع البيانات وحاول مجددًا؛ لم يتم تجاهل أي سجل دون تنبيه."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100,000件の記録上限を超えました。日付範囲またはデータタイプを減らして再試行してください。記録が通知なく省略されることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过 100,000 条记录的限制。请缩短日期范围或减少数据类型后重试；未静默省略任何记录。"
+          }
+        }
+      }
+    },
+    "The 200,000 series-point limit was exceeded (ECG, GPS or heartbeats). Choose a shorter date range; no series was silently truncated.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The 200,000 series-point limit was exceeded (ECG, GPS or heartbeats). Choose a shorter date range; no series was silently truncated."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "200.000 seri ölçümü sınırı aşıldı (EKG, GPS veya kalp atımları). Daha kısa bir tarih aralığı seç; hiçbir seri sessizce kesilmedi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Limit von 200.000 Serienmesspunkten wurde überschritten (EKG, GPS oder Herzschläge). Wähle einen kürzeren Zeitraum; keine Serie wurde stillschweigend gekürzt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La limite de 200 000 points de série a été dépassée (ECG, GPS ou battements cardiaques). Choisissez une plage de dates plus courte ; aucune série n’a été tronquée sans avertissement."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se superó el límite de 200.000 puntos de serie (ECG, GPS o latidos). Elige un intervalo de fechas más corto; no se truncó ninguna serie silenciosamente."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È stato superato il limite di 200.000 punti di serie (ECG, GPS o battiti cardiaci). Scegli un intervallo di date più breve; nessuna serie è stata troncata in modo silenzioso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O limite de 200.000 pontos de série foi excedido (ECG, GPS ou batimentos cardíacos). Escolha um intervalo de datas menor; nenhuma série foi truncada silenciosamente."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تجاوز حد ٢٠٠٬٠٠٠ نقطة بيانات متسلسلة (ECG أو GPS أو نبضات القلب). اختر نطاقًا زمنيًا أقصر؛ لم تُقتطع أي سلسلة دون تنبيه."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系列データの200,000点の上限を超えました（心電図、GPS、心拍など）。より短い日付範囲を選んでください。系列データが通知なく切り詰められることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过 200,000 个序列数据点的限制（心电图、GPS 或心跳）。请选择更短的日期范围；未静默截断任何序列。"
+          }
+        }
+      }
+    },
+    "The measurement unit could not be converted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The measurement unit could not be converted."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ölçümün birimi dönüştürülemedi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Maßeinheit konnte nicht umgerechnet werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’unité de mesure n’a pas pu être convertie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo convertir la unidad de medida."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile convertire l’unità di misura."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível converter a unidade de medida."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تحويل وحدة القياس."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "測定単位を変換できませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法转换测量单位。"
+          }
+        }
+      }
+    },
+    "This measurement cannot be read on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This measurement cannot be read on this device."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ölçüm bu cihazda okunamıyor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Messwert kann auf diesem Gerät nicht gelesen werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette mesure ne peut pas être lue sur cet appareil."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta medición no se puede leer en este dispositivo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa misurazione non può essere letta su questo dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta medição não pode ser lida neste dispositivo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن قراءة هذا القياس على هذا الجهاز."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスではこの測定値を読み取れません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在此设备上读取此测量值。"
+          }
+        }
+      }
+    },
+    "Enter a valid HTTPS API address. It must not contain a username, password, query or fragment (#).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enter a valid HTTPS API address. It must not contain a username, password, query or fragment (#)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçerli bir HTTPS API adresi gir. Adreste kullanıcı adı, parola, sorgu veya parça (#) bulunmamalı."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gib eine gültige HTTPS-API-Adresse ein. Sie darf keinen Benutzernamen, kein Passwort, keine Abfrage und kein Fragment (#) enthalten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Saisissez une adresse API HTTPS valide. Elle ne doit contenir ni identifiant, ni mot de passe, ni requête, ni fragment (#)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Introduce una dirección API HTTPS válida. No debe contener nombre de usuario, contraseña, consulta ni fragmento (#)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Inserisci un indirizzo API HTTPS valido. Non deve contenere nome utente, password, query o frammento (#)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Insira um endereço de API HTTPS válido. Ele não deve conter nome de usuário, senha, consulta ou fragmento (#)."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "أدخل عنوان API صالحًا عبر HTTPS. يجب ألا يتضمن اسم مستخدم أو كلمة مرور أو استعلامًا أو جزءًا (#)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "有効な HTTPS API アドレスを入力してください。ユーザー名、パスワード、クエリ、フラグメント（#）を含めることはできません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请输入有效的 HTTPS API 地址。不得包含用户名、密码、查询或片段（#）。"
+          }
+        }
+      }
+    },
+    "This cloud address is for synthetic test data only. Real health data cannot be sent; use Cloud Preview.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "This cloud address is for synthetic test data only. Real health data cannot be sent; use Cloud Preview."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bulut adresi yalnızca sentetik test verileri içindir. Gerçek sağlık verileri gönderilemez; Bulut önizleme bölümünü kullan."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Diese Cloud-Adresse ist nur für synthetische Testdaten bestimmt. Echte Gesundheitsdaten können nicht gesendet werden; verwende die Cloud-Vorschau."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cette adresse cloud est réservée aux données de test synthétiques. Les données de santé réelles ne peuvent pas être envoyées ; utilisez l’aperçu cloud."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Esta dirección en la nube es solo para datos de prueba sintéticos. No se pueden enviar datos de salud reales; usa la vista previa en la nube."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Questo indirizzo cloud è riservato ai dati di test sintetici. Non è possibile inviare dati sanitari reali; usa l’anteprima cloud."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Este endereço na nuvem é apenas para dados de teste sintéticos. Dados reais de saúde não podem ser enviados; use a prévia na nuvem."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هذا العنوان السحابي مخصص لبيانات الاختبار الاصطناعية فقط. لا يمكن إرسال بيانات صحية حقيقية؛ استخدم المعاينة السحابية."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このクラウドアドレスは合成テストデータ専用です。実際の健康データは送信できません。クラウドプレビューを使用してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此云地址仅用于合成测试数据。无法发送真实健康数据；请使用云预览。"
+          }
+        }
+      }
+    },
+    "The access token contains invalid characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The access token contains invalid characters."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim anahtarı geçersiz karakterler içeriyor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zugriffstoken enthält ungültige Zeichen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le jeton d’accès contient des caractères non valides."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El token de acceso contiene caracteres no válidos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il token di accesso contiene caratteri non validi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O token de acesso contém caracteres inválidos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتوي رمز الوصول على أحرف غير صالحة."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセストークンに無効な文字が含まれています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问令牌包含无效字符。"
+          }
+        }
+      }
+    },
+    "Confirm the destination service and sharing permission before sending.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirm the destination service and sharing permission before sending."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderimden önce hedef hizmeti ve paylaşım iznini onayla."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bestätige vor dem Senden den Zieldienst und die Freigabeberechtigung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirmez le service destinataire et l’autorisation de partage avant l’envoi."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirma el servicio de destino y el permiso de compartir antes de enviar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conferma il servizio destinatario e l’autorizzazione alla condivisione prima dell’invio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Confirme o serviço de destino e a permissão de compartilhamento antes de enviar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "أكد الخدمة المستلمة وإذن المشاركة قبل الإرسال."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "送信前に送信先サービスと共有の許可を確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发送前请确认目标服务和共享权限。"
+          }
+        }
+      }
+    },
+    "No valid HTTP response was received from the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No valid HTTP response was received from the server."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunucudan geçerli bir HTTP yanıtı alınamadı."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vom Server wurde keine gültige HTTP-Antwort empfangen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune réponse HTTP valide n’a été reçue du serveur."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se recibió una respuesta HTTP válida del servidor."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stata ricevuta una risposta HTTP valida dal server."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma resposta HTTP válida foi recebida do servidor."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تلقي رد HTTP صالح من الخادم."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーから有効な HTTP 応答を受信できませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未收到服务器的有效 HTTP 响应。"
+          }
+        }
+      }
+    },
+    "Transfer could not be completed. Server response": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer could not be completed. Server response"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarım tamamlanamadı. Sunucu yanıtı"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Übertragung konnte nicht abgeschlossen werden. Serverantwort"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le transfert n’a pas pu être terminé. Réponse du serveur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo completar la transferencia. Respuesta del servidor"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile completare il trasferimento. Risposta del server"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível concluir a transferência. Resposta do servidor"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر إكمال النقل. استجابة الخادم"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "転送を完了できませんでした。サーバー応答"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法完成传输。服务器响应"
+          }
+        }
+      }
+    },
+    "The access token could not be processed securely.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The access token could not be processed securely."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim anahtarı güvenli alanda işlenemedi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zugriffstoken konnte nicht sicher verarbeitet werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le jeton d’accès n’a pas pu être traité de manière sécurisée."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo procesar el token de acceso de forma segura."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile elaborare in modo sicuro il token di accesso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível processar o token de acesso de forma segura."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذرت معالجة رمز الوصول بأمان."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセストークンを安全に処理できませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安全处理访问令牌。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
