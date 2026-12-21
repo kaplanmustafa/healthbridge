@@ -258,6 +258,34 @@ struct PrivateRegisteredDeviceIdentity {
         try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
                                    registeredDeviceId: deviceId, now: now)
     }
+
+    // Offline wire bodies for the synthetic proof-action rehearsal. No URL,
+    // bearer, transport, persistence or consent operation is involved here.
+    private struct ChallengeRequest: Encodable {
+        let deviceId: String
+    }
+
+    private struct BeginRequest: Encodable {
+        let deviceId: String
+        let signature: String
+    }
+
+    func pairingBeginChallengeBody() throws -> Data {
+        try JSONEncoder().encode(ChallengeRequest(deviceId: deviceId))
+    }
+
+    /// Accept only the documented challenge fields and sign against the local
+    /// registration. The response cannot supply a new device ID, key or audience.
+    func pairingBeginBody(challengeData: Data, now: Date = Date()) throws -> Data {
+        guard !challengeData.isEmpty, challengeData.count <= 4096,
+              let object = try? JSONSerialization.jsonObject(with: challengeData) as? [String: Any],
+              Set(object.keys) == Set(["audience", "deviceId", "action", "nonce", "publicKeyHash", "expiresAt"]) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        let challenge = try JSONDecoder().decode(PrivateDeviceActionChallenge.self, from: challengeData)
+        let signature = try signPairingBegin(challenge: challenge, now: now)
+        return try JSONEncoder().encode(BeginRequest(deviceId: deviceId, signature: signature))
+    }
 }
 
 /// Internal Keychain foundation only. A trusted future caller must verify the
