@@ -4,6 +4,7 @@ import { McpReadConsent, type ConsentRequest } from './mcp-read-consent';
 import { PrivateDeviceEnrollment } from './private-device-enrollment';
 import { privatePairingConfig, privateIdentityVerifier, privateProofRehearsalEnabled } from './private-pairing-auth';
 import { PrivateDeviceProofEnrollment } from './private-device-proof-enrollment';
+import { PrivateDeviceActionAuthorization } from './private-device-action-authorization';
 import type { Request } from 'express';
 function exactBody(body:unknown,keys:string[]){
   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==keys.length||keys.some(k=>!Object.hasOwn(body,k)))throw new BadRequestException('Invalid pairing request');
@@ -17,7 +18,8 @@ export class PrivatePairingApi{
   private readonly consent:McpReadConsent;
   private readonly enrollment:PrivateDeviceEnrollment;
   private readonly proofEnrollment:PrivateDeviceProofEnrollment;
-  constructor(private readonly db:Database){this.consent=new McpReadConsent(db);this.enrollment=new PrivateDeviceEnrollment(db);this.proofEnrollment=new PrivateDeviceProofEnrollment(db);}
+  private readonly deviceActions:PrivateDeviceActionAuthorization;
+  constructor(private readonly db:Database){this.consent=new McpReadConsent(db);this.enrollment=new PrivateDeviceEnrollment(db);this.proofEnrollment=new PrivateDeviceProofEnrollment(db);this.deviceActions=new PrivateDeviceActionAuthorization(db);}
   private check(origin:unknown,contentType:unknown){
     if(!this.cfg||!this.verify)throw new NotFoundException();
     // Native/server clients only until a reviewed browser session/CSRF flow exists.
@@ -51,6 +53,20 @@ export class PrivatePairingApi{
     if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
     const b=exactBody(body,['code','publicKey','signature']);
     return this.proofEnrollment.redeem(this.cfg!.resource,b.code,b.publicKey,b.signature);
+  }
+  @Post('proof-action/challenge')
+  challengeProofAction(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId']);
+    return this.deviceActions.challenge(this.cfg!.resource,b.deviceId);
+  }
+  @Post('proof-action/begin')
+  beginProofAction(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId','signature']);
+    return this.deviceActions.beginPairing(this.cfg!.resource,b.deviceId,b.signature);
   }
   @Post('enrollment/status')
   enrollmentStatus(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){

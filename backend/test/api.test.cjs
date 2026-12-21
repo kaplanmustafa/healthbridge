@@ -591,6 +591,8 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     await req('POST','/v1/private/pairing/proof-enrollment/issue',manage,{},404);
     await req('POST','/v1/private/pairing/proof-enrollment/challenge',null,{},404);
     await req('POST','/v1/private/pairing/proof-enrollment/redeem',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/challenge',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/begin',null,{},404);
     await req('POST','/v1/private/pairing/consent/status',manage,{},404);
     assert.equal((await fetch(base+'/mcp/private')).status,404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
@@ -696,6 +698,7 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
     await req('proof-enrollment/issue',owner.token,{},404);
     await req('proof-enrollment/challenge',undefined,{},404);
     await req('proof-enrollment/redeem',undefined,{},404);
+    await req('proof-action/begin',undefined,{},404);
     await req('enrollment/status',undefined,{},401);
     await req('enrollment/status',owner.token,{owner_id:owner.ownerId},400);
     await req('consent/status',owner.token,{},403,{Origin:'https://evil.example'});
@@ -758,10 +761,10 @@ test('proof enrollment rehearsal configuration fails closed outside the dedicate
   assert.throws(()=>privateProofRehearsalEnabled({...cfg,resource:'https://private.example.test/mcp/private'},env),/local test configuration/);
 });
 
-test('local HTTP proof enrollment rehearsal requires owner invitation and signed one-time challenge without granting read access',async()=>{
+test('local HTTP proof rehearsal requires owner invitation and signed one-time device actions without granting read access',async()=>{
   const {createApp}=require('../dist/main');
   const {Database}=require('../dist/db');
-  const {deviceProofTranscript}=require('../dist/private-device-proof');
+  const {deviceProofTranscript,deviceActionTranscript}=require('../dist/private-device-proof');
   const {generateKeyPairSync,sign}=require('node:crypto');
   const resource='https://mcp.example.test/mcp/private';
   const updates={NODE_ENV:'test',HOST:'127.0.0.1',PORT:'3000',HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'true',
@@ -774,7 +777,8 @@ test('local HTTP proof enrollment rehearsal requires owner invitation and signed
     const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
     const jwk=publicKey.export({format:'jwk'});
     return {wire:Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]).toString('base64url'),
-      sign:c=>sign('sha256',deviceProofTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
+      sign:c=>sign('sha256',deviceProofTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url'),
+      signAction:c=>sign('sha256',deviceActionTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
   }
   try{
     const url=new URL(process.env.TEST_DATABASE_URL);
@@ -815,12 +819,33 @@ test('local HTTP proof enrollment rehearsal requires owner invitation and signed
     assert.deepEqual(Object.keys(registration).sort(),['deviceId','registered']);
     assert.ok(registration.registered);
     await req(root+'redeem',undefined,signed,401);
+    const actionRoot='proof-action/',actionBody={deviceId:registration.deviceId};
+    await req(actionRoot+'challenge',undefined,{...actionBody,audience:'https://fake.example.test/mcp/private'},400);
+    await req(actionRoot+'challenge',owner.token,actionBody,400);
+    await req(actionRoot+'challenge',undefined,actionBody,403,{'X-Forwarded-For':'127.0.0.1'});
+    const action=await req(actionRoot+'challenge',undefined,actionBody,201);
+    assert.equal(action.audience,resource);
+    assert.equal(action.deviceId,registration.deviceId);
+    assert.equal(action.action,'pairing.begin');
+    assert.deepEqual(await req(actionRoot+'challenge',undefined,actionBody,201),action);
+    await req(actionRoot+'begin',undefined,{...actionBody,signature:wrong.signAction(action)},401);
+    const actionSigned={...actionBody,signature:device.signAction(action)};
+    await req(actionRoot+'begin',owner.token,actionSigned,400);
+    await req(actionRoot+'begin',undefined,{...actionSigned,action:'pairing.confirm'},400);
+    const pending=await req(actionRoot+'begin',undefined,actionSigned,201);
+    assert.deepEqual(Object.keys(pending).sort(),['code','expiresAt','id']);
+    assert.equal(pending.code.length,43);
+    await req(actionRoot+'begin',undefined,actionSigned,401);
+    assert.equal((await req('enrollment/status',owner.token,{},201)).pendingPairingExpiresAt,pending.expiresAt);
+    const outstanding=await req(actionRoot+'challenge',undefined,actionBody,201);
+    assert.notEqual(outstanding.nonce,action.nonce);
     assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
     assert.deepEqual(await req('enrollment/status',other.token,{},201),
       {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
     const stored=await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId]);
     assert.deepEqual(stored.rows,[{device_id:registration.deviceId}]);
     await req('enrollment/revoke',owner.token,{},201);
+    await req(actionRoot+'begin',undefined,{...actionBody,signature:device.signAction(outstanding)},401);
     assert.equal((await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId])).rowCount,0);
   }finally{
     if(app)await app.close();

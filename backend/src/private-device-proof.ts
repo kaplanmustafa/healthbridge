@@ -142,7 +142,8 @@ export function deviceActionTranscript(challenge:DeviceActionChallenge):Buffer{
 // Before using this verifier, lock the owner, re-read the current registration,
 // retrieve the server-retained challenge and atomically consume it in the same
 // transaction as the exact empty-body pairing-begin operation. Revocation,
-// rotation and replay prevention are database responsibilities. No route calls it.
+// rotation and replay prevention are database responsibilities. The HTTP
+// rehearsal can reach this verifier only through the transactional service.
 export function verifyDeviceActionProof(challenge:DeviceActionChallenge,expectedAudience:string,
   registeredDeviceId:unknown,registeredPublicKey:unknown,signature:unknown,now=Date.now()):boolean{
   try{
