@@ -1,8 +1,10 @@
-import { Body, Controller, Headers, Post, Get, NotFoundException, ForbiddenException, BadRequestException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { Body, Controller, Headers, Post, Req, NotFoundException, ForbiddenException, BadRequestException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { Database } from './db';
 import { McpReadConsent, type ConsentRequest } from './mcp-read-consent';
 import { PrivateDeviceEnrollment } from './private-device-enrollment';
-import { privatePairingConfig, privateIdentityVerifier } from './private-pairing-auth';
+import { privatePairingConfig, privateIdentityVerifier, privateProofRehearsalEnabled } from './private-pairing-auth';
+import { PrivateDeviceProofEnrollment } from './private-device-proof-enrollment';
+import type { Request } from 'express';
 function exactBody(body:unknown,keys:string[]){
   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==keys.length||keys.some(k=>!Object.hasOwn(body,k)))throw new BadRequestException('Invalid pairing request');
   return body as Record<string,unknown>;
@@ -11,14 +13,44 @@ function exactBody(body:unknown,keys:string[]){
 export class PrivatePairingApi{
   private readonly cfg=privatePairingConfig();
   private readonly verify=this.cfg?privateIdentityVerifier(this.cfg):undefined;
+  private readonly rehearsal=privateProofRehearsalEnabled(this.cfg);
   private readonly consent:McpReadConsent;
   private readonly enrollment:PrivateDeviceEnrollment;
-  constructor(private readonly db:Database){this.consent=new McpReadConsent(db);this.enrollment=new PrivateDeviceEnrollment(db);}
+  private readonly proofEnrollment:PrivateDeviceProofEnrollment;
+  constructor(private readonly db:Database){this.consent=new McpReadConsent(db);this.enrollment=new PrivateDeviceEnrollment(db);this.proofEnrollment=new PrivateDeviceProofEnrollment(db);}
   private check(origin:unknown,contentType:unknown){
     if(!this.cfg||!this.verify)throw new NotFoundException();
     // Native/server clients only until a reviewed browser session/CSRF flow exists.
     if(origin!==undefined)throw new ForbiddenException();
     if(typeof contentType!=='string'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType))throw new UnsupportedMediaTypeException();
+  }
+  private checkProofRehearsal(req:Request,origin:unknown,ct:unknown){
+    if(!this.rehearsal)throw new NotFoundException();
+    this.check(origin,ct);
+    // Even a test app started outside the normal entry point cannot expose
+    // these handlers on non-loopback sockets. Reject proxy forwarding headers.
+    if(req.socket.localAddress!=='127.0.0.1'||req.socket.remoteAddress!=='127.0.0.1'||
+       req.headers.forwarded!==undefined||req.headers.via!==undefined||
+       Object.keys(req.headers).some(h=>h.startsWith('x-forwarded-')))throw new ForbiddenException();
+  }
+  @Post('proof-enrollment/issue')
+  issueProofEnrollment(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);exactBody(body,[]);
+    return this.enrollment.issueProof(auth);
+  }
+  @Post('proof-enrollment/challenge')
+  challengeProofEnrollment(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['code','publicKey']);
+    return this.proofEnrollment.begin(this.cfg!.resource,b.code,b.publicKey);
+  }
+  @Post('proof-enrollment/redeem')
+  redeemProofEnrollment(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['code','publicKey','signature']);
+    return this.proofEnrollment.redeem(this.cfg!.resource,b.code,b.publicKey,b.signature);
   }
   @Post('enrollment/status')
   enrollmentStatus(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
