@@ -144,4 +144,26 @@ final class LocalizationTests: XCTestCase {
             }
         }
     }
+    func testAllMetricDisplayLabelsAndPrivateIdentifiers() throws {
+        for metric in HealthMetric.allCases { XCTAssertFalse(metric.displayTitle.isEmpty) }
+        XCTAssertEqual(PrivateReadMetric.allCases.map(\.rawValue), ["steps", "weight", "sleep"])
+        for metric in PrivateReadMetric.allCases { XCTAssertFalse(metric.displayTitle.isEmpty) }
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let locale = Locale(identifier: "en_US")
+        let one = 1
+        let seven = 7
+        XCTAssertEqual(String(localized: "\(one) days", bundle: bundle, locale: locale), "1 day")
+        XCTAssertEqual(String(localized: "\(seven) days", bundle: bundle, locale: locale), "7 days")
+    }
+
+    func testCompiledAdvancedMetricAndRehearsalLabels() throws {
+        let expected = [("de", "Vorhofflimmerlast", "Beispielberechtigung bestätigen"), ("ar", "عبء الرجفان الأذيني", "الموافقة على الإذن النموذجي")]
+        for (language, metric, approval) in expected {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "Atrial fibrillation burden", value: nil, table: nil), metric)
+            XCTAssertEqual(bundle.localizedString(forKey: "Approve sample permission", value: nil, table: nil), approval)
+        }
+    }
 }

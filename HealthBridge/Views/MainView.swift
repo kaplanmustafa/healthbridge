@@ -645,14 +645,14 @@ private struct PairingDemoScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sentetik örnek") {
-                    Text("Bu ekran yalnızca yerel test içindir. Gerçek davet kodu girme. Sunucuya istek gönderilmez.")
-                    Button("Örnek kodu oluştur") {
+                Section("Synthetic example") {
+                    Text("This screen is for local testing only. Do not enter a real invitation code. No server requests are made.")
+                    Button("Generate sample code") {
                         clearSession()
                         sampleCode = fixture
                     }
-                    Text(checked ? "Örnek kod doğrulandı" : (sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır"))
-                    Button("Örnek kod biçimini doğrula") {
+                    Text(checked ? String(localized: "Sample code validated") : (sampleCode.isEmpty ? String(localized: "No sample code generated") : String(localized: "Sample code ready")))
+                    Button("Validate sample code format") {
                         checked = PrivatePairingClient.validSecret(sampleCode)
                         if checked {
                             resetConsent()
@@ -663,42 +663,42 @@ private struct PairingDemoScreen: View {
                     }
                     .disabled(sampleCode.isEmpty || checked)
                     if checked {
-                        Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
-                        Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
+                        Label("Sample code format is valid", systemImage: "checkmark.circle")
+                        Text("This does not mean that the device is paired.")
                     }
                 }
                 if checked, session.phase == .active, let expiry {
-                    Section("Örnek paylaşım izni") {
+                    Section("Sample sharing permission") {
                         Text(expiry, style: .timer)
-                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() }
+                        Button("Cancel sample session", role: .destructive) { clearSession() }
                         ForEach(PrivateReadMetric.allCases) { metric in
-                            Toggle(metric.title, isOn: Binding(
+                            Toggle(metric.displayTitle, isOn: Binding(
                                 get: { consent.metrics.contains(metric) },
                                 set: { enabled in
                                     consent.setMetric(metric, enabled: enabled)
                                     consentError = false
                                 }))
                         }
-                        Picker("Veri aralığı", selection: Binding(
+                        Picker("Lookback period", selection: Binding(
                             get: { consent.rangeDays },
                             set: { days in consent.setRangeDays(days); consentError = false })) {
                             ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                                Text("Son \(days) gün").tag(days)
+                                Text("\(days) days").tag(days)
                             }
                         }
-                        Picker("İzin süresi", selection: Binding(
+                        Picker("Permission duration", selection: Binding(
                             get: { consent.expiryDays },
                             set: { days in consent.setExpiryDays(days); consentError = false })) {
                             ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                                Text("\(days) gün").tag(days)
+                                Text("\(days) days").tag(days)
                             }
                         }
-                        Text("Salt okunur özet erişimi. Veri aralığı onay anında UTC olarak sabitlenir; otomatik yenilenmez.")
-                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: Binding(
+                        Text("Read-only summary access. The date range is fixed in UTC at confirmation and does not renew automatically.")
+                        Toggle("I approve the sample sharing scope", isOn: Binding(
                             get: { consent.accepted },
                             set: { value in consent.setAccepted(value); consentError = false }))
                             .disabled(!consent.hasValidScope || consent.confirmedRequest != nil)
-                        Button("Örnek onayı tamamla") {
+                        Button("Complete sample approval") {
                             let now = Date()
                             guard session.usableToken(now: now) != nil else { clearSession(); return }
                             do {
@@ -710,15 +710,15 @@ private struct PairingDemoScreen: View {
                         }
                         .disabled(!consent.canConfirm)
                         if let request = consent.confirmedRequest {
-                            Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
-                            LabeledContent("Başlangıç (UTC)", value: request.from)
-                            LabeledContent("Bitiş (UTC)", value: request.to)
-                            LabeledContent("İzin bitişi (UTC)", value: request.expiresAt)
+                            Text("Local preview completed. No real permission was created.")
+                            LabeledContent("Start (UTC)", value: request.from)
+                            LabeledContent("End (UTC)", value: request.to)
+                            LabeledContent("Permission expires (UTC)", value: request.expiresAt)
                         }
                         if consentError {
-                            Text("Örnek izin doğrulanamadı.").foregroundStyle(.secondary)
+                            Text("Sample permission could not be validated.").foregroundStyle(.secondary)
                         }
-                        Button("Örnek izni sıfırla", role: .destructive) { resetConsent() }
+                        Button("Reset sample permission", role: .destructive) { resetConsent() }
                     }
                 }
             }
@@ -736,10 +736,10 @@ private struct PairingDemoScreen: View {
                 clearSession()
             }
             .onDisappear { clearSession() }
-            .navigationTitle("Eşleştirme önizlemesi")
+            .navigationTitle("Pairing preview")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
         }
