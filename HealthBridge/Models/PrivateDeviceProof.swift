@@ -54,6 +54,13 @@ struct PrivateDeviceProofChallenge: Codable {
         }
     }
 
+    fileprivate static func validDeviceId(_ value: String) -> Bool {
+        let bytes = Array(value.utf8)
+        let variants: [UInt8] = [56, 57, 97, 98] // 8, 9, a, b
+        return bytes.count == 36 && bytes[14] == 52 && variants.contains(bytes[19])
+            && UUID(uuidString: value)?.uuidString.lowercased() == value
+    }
+
     fileprivate static func validateExpiry(_ expiresAt: Int64, now: Date, maximumLifetimeMillis: Int64) throws {
         let unixMillis = now.timeIntervalSince1970 * 1000
         guard unixMillis.isFinite, unixMillis >= 0,
@@ -104,11 +111,8 @@ struct PrivateDeviceActionChallenge: Codable {
         try PrivateDeviceProofChallenge.validateAudience(audience, expectedAudience: expectedAudience)
         try PrivateDeviceProofChallenge.validateExpiry(expiresAt, now: now,
             maximumLifetimeMillis: Self.maximumLifetimeMillis)
-        let bytes = Array(deviceId.utf8)
-        let allowedVariants: [UInt8] = [56, 57, 97, 98] // 8, 9, a, b
         guard action == "pairing.begin", deviceId == registeredDeviceId,
-              bytes.count == 36, bytes[14] == 52, allowedVariants.contains(bytes[19]),
-              let parsed = UUID(uuidString: deviceId), parsed.uuidString.lowercased() == deviceId else {
+              PrivateDeviceProofChallenge.validDeviceId(deviceId) else {
             throw PrivateDeviceProofError.invalidChallenge
         }
         _ = try PrivateDeviceProofChallenge.decode(nonce, count: 32)
@@ -123,28 +127,42 @@ struct PrivateDeviceActionChallenge: Codable {
     }
 }
 
-/// An in-memory key handle; storage, trusted UI and server challenge consumption
-/// remain separate gates. The live factory is Secure Enclave only, with user presence.
-/// It does not read or persist anything and is not called by the application UI.
+/// A signing handle with no network or HealthKit access. The live factory uses
+/// Secure Enclave only, with user presence and a device passcode. Local persistence
+/// of a successfully registered identity is an explicit, separate operation.
 struct PrivateDeviceProofSigner {
     let publicKey: Data
     private let signBytes: (Data) throws -> Data
+    // CryptoKit's device-bound encrypted representation, not the raw private key.
+    // Only this file's registered-device Keychain vault may persist it.
+    fileprivate let enclaveRepresentation: Data?
 
-    private init(publicKey: Data, signBytes: @escaping (Data) throws -> Data) {
+    private init(publicKey: Data, enclaveRepresentation: Data? = nil,
+                 signBytes: @escaping (Data) throws -> Data) {
         self.publicKey = publicKey
+        self.enclaveRepresentation = enclaveRepresentation
         self.signBytes = signBytes
     }
 
     static func secureEnclave() throws -> Self {
         guard SecureEnclave.isAvailable,
               let control = SecAccessControlCreateWithFlags(nil,
-                  kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                  kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
                   [.privateKeyUsage, .userPresence], nil) else {
             throw PrivateDeviceProofError.secureEnclaveUnavailable
         }
         let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: control)
-        return Self(publicKey: key.publicKey.x963Representation,
-                    signBytes: { try key.signature(for: $0).rawRepresentation })
+        return fromEnclave(key)
+    }
+
+    fileprivate static func restoreEnclave(_ representation: Data) throws -> Self {
+        guard SecureEnclave.isAvailable else { throw PrivateDeviceProofError.secureEnclaveUnavailable }
+        return fromEnclave(try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: representation))
+    }
+
+    private static func fromEnclave(_ key: SecureEnclave.P256.Signing.PrivateKey) -> Self {
+        Self(publicKey: key.publicKey.x963Representation, enclaveRepresentation: key.dataRepresentation,
+             signBytes: { try key.signature(for: $0).rawRepresentation })
     }
 
     #if DEBUG
@@ -174,5 +192,125 @@ struct PrivateDeviceProofSigner {
         let signature = try signBytes(transcript)
         guard signature.count == 64 else { throw PrivateDeviceProofError.invalidEncoding }
         return PrivateDeviceProofChallenge.base64URL(signature)
+    }
+}
+
+enum PrivateDeviceIdentityError: Error {
+    case invalidRecord, nonHardwareKey, alreadyRegistered, keychainFailure(OSStatus)
+}
+
+/// Internal versioned envelope. Tests use fictional envelopes only; it is never
+/// a network payload, backup/export document or bearer credential.
+struct PrivateDeviceIdentityRecord: Codable {
+    static let maximumBytes = 16_384
+    let version: Int
+    let audience: String
+    let deviceId: String
+    let publicKeyHash: String
+    let wrappedKey: Data
+
+    func validate(expectedAudience: String) throws {
+        guard version == 1, PrivateDeviceProofChallenge.validDeviceId(deviceId),
+              !wrappedKey.isEmpty, wrappedKey.count <= Self.maximumBytes else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+        try PrivateDeviceProofChallenge.validateAudience(audience, expectedAudience: expectedAudience)
+        _ = try PrivateDeviceProofChallenge.decode(publicKeyHash, count: 32)
+    }
+
+    static func decode(_ data: Data, expectedAudience: String) throws -> Self {
+        guard !data.isEmpty, data.count <= maximumBytes else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+        let record = try JSONDecoder().decode(Self.self, from: data)
+        try record.validate(expectedAudience: expectedAudience)
+        return record
+    }
+
+    func validateRestoredKey(_ publicKey: Data) throws {
+        guard publicKeyHash == PrivateDeviceProofChallenge.hash(publicKey),
+              (try? P256.Signing.PublicKey(x963Representation: publicKey)) != nil else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+    }
+}
+
+/// A restored registration binds action signing to the locally stored ID and
+/// the build-approved audience; never derive either from an incoming challenge.
+struct PrivateRegisteredDeviceIdentity {
+    let deviceId: String
+    let audience: String
+    fileprivate let signer: PrivateDeviceProofSigner
+
+    func signPairingBegin(challenge: PrivateDeviceActionChallenge, now: Date = Date()) throws -> String {
+        try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
+                                   registeredDeviceId: deviceId, now: now)
+    }
+}
+
+/// Internal Keychain foundation only. A trusted future caller must verify the
+/// server enrollment response before saving. No app UI or route calls this.
+enum PrivateDeviceIdentityVault {
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "HealthBridge.private-device-identity",
+         kSecAttrAccount as String: "registered-v1",
+         kSecAttrSynchronizable as String: false]
+    }
+
+    /// Insert once after a verified registration. Never replace an existing
+    /// identity implicitly, even if a previous registration request is retried.
+    static func saveRegistered(signer: PrivateDeviceProofSigner, deviceId: String,
+                               expectedAudience: String) throws {
+        guard let wrapped = signer.enclaveRepresentation else {
+            throw PrivateDeviceIdentityError.nonHardwareKey
+        }
+        let record = PrivateDeviceIdentityRecord(version: 1, audience: expectedAudience,
+            deviceId: deviceId, publicKeyHash: PrivateDeviceProofChallenge.hash(signer.publicKey),
+            wrappedKey: wrapped)
+        try record.validate(expectedAudience: expectedAudience)
+        try record.validateRestoredKey(signer.publicKey)
+        let data = try JSONEncoder().encode(record)
+        guard data.count <= PrivateDeviceIdentityRecord.maximumBytes else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+        var item = query
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        item[kSecValueData as String] = data
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status == errSecDuplicateItem { throw PrivateDeviceIdentityError.alreadyRegistered }
+        guard status == errSecSuccess else { throw PrivateDeviceIdentityError.keychainFailure(status) }
+    }
+
+    /// Missing means unregistered locally, not permission to auto-enroll.
+    /// Locked, malformed, mismatched and unrecoverable items fail closed.
+    static func load(expectedAudience: String) throws -> PrivateRegisteredDeviceIdentity? {
+        try PrivateDeviceProofChallenge.validateAudience(expectedAudience, expectedAudience: expectedAudience)
+        var lookup = query
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        lookup[kSecReturnAttributes as String] = true
+        lookup[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw PrivateDeviceIdentityError.keychainFailure(status) }
+        guard let item = result as? [String: Any],
+              item[kSecAttrAccessible as String] as? String == (kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly as String),
+              let data = item[kSecValueData as String] as? Data else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+        let record = try PrivateDeviceIdentityRecord.decode(data, expectedAudience: expectedAudience)
+        let signer = try PrivateDeviceProofSigner.restoreEnclave(record.wrappedKey)
+        try record.validateRestoredKey(signer.publicKey)
+        return PrivateRegisteredDeviceIdentity(deviceId: record.deviceId, audience: record.audience, signer: signer)
+    }
+
+    /// Explicit local removal only. It does not revoke the server registration,
+    /// erase already transferred data or invalidate an in-memory signer.
+    static func removeLocal() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw PrivateDeviceIdentityError.keychainFailure(status)
+        }
     }
 }

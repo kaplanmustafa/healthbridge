@@ -143,6 +143,52 @@ final class ExportTests: XCTestCase {
     }
     #endif
 
+    #if DEBUG
+    func testPrivateDeviceIdentityEnvelopeRejectsInvalidAndMismatchedBindings() throws {
+        let signer = PrivateDeviceProofSigner.synthetic()
+        let other = PrivateDeviceProofSigner.synthetic()
+        let resource = "https://private.example.test/mcp/private"
+        let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let hash = PrivateDeviceProofChallenge.hash(signer.publicKey)
+        // Fictional bytes are not a Secure Enclave representation or a key.
+        let fixture = Data(repeating: 7, count: 64)
+        func record(version: Int = 1, audience: String? = nil, deviceId: String? = nil,
+                    publicKeyHash: String? = nil, wrappedKey: Data? = nil) -> PrivateDeviceIdentityRecord {
+            PrivateDeviceIdentityRecord(version: version, audience: audience ?? resource, deviceId: deviceId ?? id,
+                publicKeyHash: publicKeyHash ?? hash, wrappedKey: wrappedKey ?? fixture)
+        }
+        let encoded = try JSONEncoder().encode(record())
+        let decoded = try PrivateDeviceIdentityRecord.decode(encoded, expectedAudience: resource)
+        XCTAssertEqual(decoded.deviceId, id)
+        XCTAssertEqual(decoded.audience, resource)
+        XCTAssertNoThrow(try decoded.validateRestoredKey(signer.publicKey))
+        XCTAssertThrowsError(try decoded.validateRestoredKey(other.publicKey))
+        XCTAssertThrowsError(try PrivateDeviceIdentityRecord.decode(encoded,
+            expectedAudience: "https://other.example.test/mcp/private"))
+        for invalid in [
+            record(version: 2), record(deviceId: id.uppercased()),
+            record(deviceId: "43fd21fa-4e08-1f0f-b814-c352e3f84b53"),
+            record(publicKeyHash: hash + "="), record(wrappedKey: Data()),
+            record(audience: "https://healthbridge-neon-preview.onrender.com/mcp/private")
+        ] {
+            let bytes = try JSONEncoder().encode(invalid)
+            XCTAssertThrowsError(try PrivateDeviceIdentityRecord.decode(bytes, expectedAudience: resource))
+        }
+        XCTAssertThrowsError(try PrivateDeviceIdentityRecord.decode(Data([0]), expectedAudience: resource))
+        XCTAssertThrowsError(try PrivateDeviceIdentityRecord.decode(
+            Data(repeating: 0, count: PrivateDeviceIdentityRecord.maximumBytes + 1), expectedAudience: resource))
+        // The software fixture must be rejected before any Keychain write, even
+        // in DEBUG. No real Keychain data is needed by this simulator test.
+        XCTAssertThrowsError(try PrivateDeviceIdentityVault.saveRegistered(signer: signer,
+            deviceId: id, expectedAudience: resource)) { error in
+            guard let typed = error as? PrivateDeviceIdentityError,
+                  case .nonHardwareKey = typed else {
+                return XCTFail("Expected software key to be rejected")
+            }
+        }
+    }
+    #endif
+
     func testPrivateReadConsentMatchesBackendContract() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let start = now.addingTimeInterval(-7 * 86400)
