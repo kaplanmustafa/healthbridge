@@ -588,6 +588,9 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     await req('GET','/v1/tokens',null,undefined,401);
     await req('POST','/v1/private/pairing/begin',manage,{},404);
     await req('POST','/v1/private/pairing/enrollment/status',manage,{},404);
+    await req('POST','/v1/private/pairing/proof-enrollment/issue',manage,{},404);
+    await req('POST','/v1/private/pairing/proof-enrollment/challenge',null,{},404);
+    await req('POST','/v1/private/pairing/proof-enrollment/redeem',null,{},404);
     await req('POST','/v1/private/pairing/consent/status',manage,{},404);
     assert.equal((await fetch(base+'/mcp/private')).status,404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
@@ -690,6 +693,9 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
       assert.equal(r.headers.get('cache-control'),'no-store');
       return r.json();
     };
+    await req('proof-enrollment/issue',owner.token,{},404);
+    await req('proof-enrollment/challenge',undefined,{},404);
+    await req('proof-enrollment/redeem',undefined,{},404);
     await req('enrollment/status',undefined,{},401);
     await req('enrollment/status',owner.token,{owner_id:owner.ownerId},400);
     await req('consent/status',owner.token,{},403,{Origin:'https://evil.example'});
@@ -723,6 +729,99 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
     await req('begin',session.token,{},401);
     await req('cancel',owner.token,{},201);
     await req('revoke',owner.token,{},201);
+  }finally{
+    if(app)await app.close();
+    for(const k of keys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}
+  }
+});
+
+test('proof enrollment rehearsal configuration fails closed outside the dedicated synthetic local environment',()=>{
+  const {privateProofRehearsalEnabled}=require('../dist/private-pairing-auth');
+  const cfg={issuer:'https://issuer.example.test/auth',resource:'https://mcp.example.test/mcp/private',clientId:'synthetic-client'};
+  const url='postgresql://test:synthetic@127.0.0.1:5432/healthbridge_test';
+  const env={NODE_ENV:'test',HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED:'true',HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'true',
+    HOST:'127.0.0.1',DATABASE_URL:url,TEST_DATABASE_URL:url};
+  assert.equal(privateProofRehearsalEnabled(undefined,{}),false);
+  assert.equal(privateProofRehearsalEnabled(cfg,{...env,HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'false'}),false);
+  assert.equal(privateProofRehearsalEnabled(cfg,env),true);
+  for(const overrides of [
+    {NODE_ENV:'production'},{HOST:'0.0.0.0'},{RENDER:'true'},{HEALTHBRIDGE_PREVIEW_ONLY:'true'},
+    {HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED:'false'},
+    {HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'1'},{TEST_DATABASE_URL:undefined},
+    {DATABASE_URL:'postgresql://test:synthetic@127.0.0.1:5432/production'},
+    ...['postgresql://test:synthetic@db.example.test/healthbridge_test',
+      'postgresql://test:synthetic@127.0.0.1/production',
+      'postgresql://test:synthetic@127.0.0.1/healthbridge_test?host=db.example.test',
+      'invalid'].map(u=>({DATABASE_URL:u,TEST_DATABASE_URL:u}))
+  ])assert.throws(()=>privateProofRehearsalEnabled(cfg,{...env,...overrides}),/local test configuration/);
+  assert.throws(()=>privateProofRehearsalEnabled(undefined,env),/local test configuration/);
+  assert.throws(()=>privateProofRehearsalEnabled({...cfg,resource:'https://private.example.test/mcp/private'},env),/local test configuration/);
+});
+
+test('local HTTP proof enrollment rehearsal requires owner invitation and signed one-time challenge without granting read access',async()=>{
+  const {createApp}=require('../dist/main');
+  const {Database}=require('../dist/db');
+  const {deviceProofTranscript}=require('../dist/private-device-proof');
+  const {generateKeyPairSync,sign}=require('node:crypto');
+  const resource='https://mcp.example.test/mcp/private';
+  const updates={NODE_ENV:'test',HOST:'127.0.0.1',PORT:'3000',HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'true',
+    HEALTHBRIDGE_PRIVATE_PAIRING_ENABLED:'true',HEALTHBRIDGE_PRIVATE_ISSUER:'https://issuer.example.test/auth',
+    HEALTHBRIDGE_PRIVATE_RESOURCE:resource,HEALTHBRIDGE_PRIVATE_CLIENT_ID:'synthetic-client'};
+  const keys=[...Object.keys(updates),'DATABASE_URL','HEALTHBRIDGE_ENCRYPTION_KEY'];
+  const original=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  let app;
+  function key(){
+    const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+    const jwk=publicKey.export({format:'jwk'});
+    return {wire:Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]).toString('base64url'),
+      sign:c=>sign('sha256',deviceProofTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
+  }
+  try{
+    const url=new URL(process.env.TEST_DATABASE_URL);
+    assert.equal(url.hostname,'127.0.0.1');
+    assert.equal(url.pathname,'/healthbridge_test');
+    Object.assign(process.env,updates,{DATABASE_URL:process.env.TEST_DATABASE_URL,
+      HEALTHBRIDGE_ENCRYPTION_KEY:randomBytes(32).toString('base64')});
+    app=await createApp();await app.listen(0,'127.0.0.1');
+    const db=app.get(Database),owner=await db.createUser(),other=await db.createUser();
+    const base=await app.getUrl(),device=key(),wrong=key();
+    const req=async(action,token,body,status,headers={})=>{
+      const r=await fetch(base+'/v1/private/pairing/'+action,{method:'POST',headers:{
+        'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers
+      },body:JSON.stringify(body)});
+      assert.equal(r.status,status);
+      assert.equal(r.headers.get('cache-control'),'no-store');
+      return r.json();
+    };
+    const root='proof-enrollment/';
+    await req(root+'issue',undefined,{},401);
+    await req(root+'issue',owner.token,{ownerId:other.ownerId},400);
+    await req(root+'issue',owner.token,{},403,{Origin:'https://evil.example'});
+    const invite=await req(root+'issue',owner.token,{},201);
+    assert.equal(invite.code.length,43);
+    await req('enrollment/redeem',undefined,{code:invite.code},401);
+    const body={code:invite.code,publicKey:device.wire};
+    await req(root+'challenge',undefined,{...body,audience:'https://fake.example.test/mcp/private'},400);
+    await req(root+'challenge',owner.token,body,400);
+    await req(root+'challenge',undefined,body,403,{'X-Forwarded-For':'127.0.0.1'});
+    const challenge=await req(root+'challenge',undefined,body,201);
+    assert.equal(challenge.audience,resource);
+    assert.equal(challenge.invitationHash,createHash('sha256').update(invite.code).digest('base64url'));
+    assert.deepEqual(await req(root+'challenge',undefined,body,201),challenge);
+    await req(root+'challenge',undefined,{...body,publicKey:wrong.wire},401);
+    await req(root+'redeem',undefined,{...body,signature:wrong.sign(challenge)},401);
+    const signed={...body,signature:device.sign(challenge)};
+    const registration=await req(root+'redeem',undefined,signed,201);
+    assert.deepEqual(Object.keys(registration).sort(),['deviceId','registered']);
+    assert.ok(registration.registered);
+    await req(root+'redeem',undefined,signed,401);
+    assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
+    assert.deepEqual(await req('enrollment/status',other.token,{},201),
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
+    const stored=await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId]);
+    assert.deepEqual(stored.rows,[{device_id:registration.deviceId}]);
+    await req('enrollment/revoke',owner.token,{},201);
+    assert.equal((await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId])).rowCount,0);
   }finally{
     if(app)await app.close();
     for(const k of keys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}
