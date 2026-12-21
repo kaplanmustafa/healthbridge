@@ -29,7 +29,28 @@ UI_KEYS = [
   "Dark",
   "Light",
   "System",
-  "OK"
+  "OK",
+  "Background refresh could not be scheduled. It will be retried when the app opens.",
+  "Device locked. Retrying at the next opportunity.",
+  "Set up automatic transfer permission again.",
+  "Automatic transfer settings could not be read. Remove the connection and set it up again.",
+  "Some data types could not be read. No partial package was sent. Check permissions.",
+  "No records to transfer. Readings or read permission may be unavailable.",
+  "Device locked during transfer. Transfer deferred.",
+  "The server accepted the transfer. Processing the records depends on the recipient.",
+  "Transfer interrupted. It will be retried next time.",
+  "The server returned an HTTP error. Last successful transfer is unchanged.",
+  "Transfer could not be completed. Check permissions, connection and data volume.",
+  "Previous status is unavailable.",
+  "Automatic API transfer",
+  "Local automatic transfer enabled",
+  "Saved setting; local configuration not yet validated.",
+  "Off",
+  "Transferring…",
+  "Sync now",
+  "Stop automatic transfer",
+  "Enter a valid HTTPS address first.",
+  "Enable and try first transfer"
 ]
 PERMISSION_KEYS = {"NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"}
 
