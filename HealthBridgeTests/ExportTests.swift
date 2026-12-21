@@ -144,6 +144,38 @@ final class ExportTests: XCTestCase {
     #endif
 
     #if DEBUG
+    func testRegisteredIdentitySignsOnlyLocallyBoundPairingAction() throws {
+        let signer = PrivateDeviceProofSigner.synthetic()
+        let audience = "https://private.example.test/mcp/private"
+        let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let identity = try PrivateRegisteredDeviceIdentity.synthetic(deviceId: id, audience: audience, signer: signer)
+        let nonce = PrivateDeviceProofChallenge.base64URL(Data(repeating: 9, count: 32))
+        let hash = PrivateDeviceProofChallenge.hash(signer.publicKey)
+        func challenge(resource: String = "https://private.example.test/mcp/private",
+                       device: String = "43fd21fa-4e08-4f0f-b814-c352e3f84b53",
+                       action: String = "pairing.begin") -> PrivateDeviceActionChallenge {
+            PrivateDeviceActionChallenge(audience: resource, deviceId: device, action: action,
+                nonce: nonce, publicKeyHash: hash, expiresAt: 1_700_000_060_000)
+        }
+        let valid = challenge()
+        let signed = try identity.signPairingBegin(challenge: valid, now: now)
+        let signature = try P256.Signing.ECDSASignature(rawRepresentation:
+            PrivateDeviceProofChallenge.decode(signed, count: 64))
+        let key = try P256.Signing.PublicKey(x963Representation: signer.publicKey)
+        let transcript = try valid.validatedTranscript(expectedAudience: audience,
+            registeredDeviceId: id, publicKey: signer.publicKey, now: now)
+        XCTAssertTrue(key.isValidSignature(signature, for: transcript))
+        for invalid in [challenge(resource: "https://other.example.test/mcp/private"),
+                        challenge(device: "e92d382f-601a-43b5-9c5d-f6ee22a614ac"),
+                        challenge(action: "pairing.confirm")] {
+            XCTAssertThrowsError(try identity.signPairingBegin(challenge: invalid, now: now))
+        }
+        XCTAssertThrowsError(try identity.signPairingBegin(challenge: valid, now: now.addingTimeInterval(60)))
+        XCTAssertThrowsError(try PrivateRegisteredDeviceIdentity.synthetic(deviceId: id.uppercased(),
+            audience: audience, signer: signer))
+    }
+
     func testPrivateDeviceIdentityEnvelopeRejectsInvalidAndMismatchedBindings() throws {
         let signer = PrivateDeviceProofSigner.synthetic()
         let other = PrivateDeviceProofSigner.synthetic()
