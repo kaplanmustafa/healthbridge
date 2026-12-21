@@ -242,6 +242,18 @@ struct PrivateRegisteredDeviceIdentity {
     let audience: String
     fileprivate let signer: PrivateDeviceProofSigner
 
+    #if DEBUG
+    /// In-memory fixture only; never persists a software key or opens a connection.
+    static func synthetic(deviceId: String, audience: String, signer: PrivateDeviceProofSigner) throws -> Self {
+        guard signer.enclaveRepresentation == nil,
+              PrivateDeviceProofChallenge.validDeviceId(deviceId) else {
+            throw PrivateDeviceIdentityError.invalidRecord
+        }
+        try PrivateDeviceProofChallenge.validateAudience(audience, expectedAudience: audience)
+        return Self(deviceId: deviceId, audience: audience, signer: signer)
+    }
+    #endif
+
     func signPairingBegin(challenge: PrivateDeviceActionChallenge, now: Date = Date()) throws -> String {
         try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
                                    registeredDeviceId: deviceId, now: now)
