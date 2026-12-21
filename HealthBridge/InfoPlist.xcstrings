@@ -1,0 +1,136 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read access is required to preview your selected Apple Health records, export them as CSV/JSON, or send them only to a health service you approve."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğin Apple Sağlık kayıtlarını önizlemek, CSV/JSON olarak dışa aktarmak veya yalnızca onayladığın sağlık hizmetine göndermek için okuma izni gerekir."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Der Lesezugriff ist erforderlich, um deine ausgewählten Apple-Health-Datensätze in der Vorschau anzuzeigen, als CSV/JSON zu exportieren oder ausschließlich an einen von dir genehmigten Gesundheitsdienst zu senden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’accès en lecture est nécessaire pour prévisualiser les données Apple Santé sélectionnées, les exporter au format CSV/JSON ou les envoyer uniquement à un service de santé que vous approuvez."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Se requiere acceso de lectura para previsualizar los registros de Apple Salud seleccionados, exportarlos como CSV/JSON o enviarlos únicamente a un servicio de salud que apruebes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’accesso in lettura è necessario per visualizzare in anteprima i dati di Apple Salute selezionati, esportarli come CSV/JSON o inviarli esclusivamente a un servizio sanitario da te approvato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O acesso de leitura é necessário para pré-visualizar os registros selecionados do Apple Saúde, exportá-los como CSV/JSON ou enviá-los apenas a um serviço de saúde que você aprove."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يلزم إذن القراءة لمعاينة سجلات Apple Health التي اخترتها أو تصديرها بتنسيق CSV/JSON أو إرسالها فقط إلى خدمة صحية توافق عليها."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "選択した Apple ヘルスケアの記録をプレビューし、CSV/JSON でエクスポートするか、あなたが承認したヘルスサービスのみに送信するために読み取りアクセスが必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "需要读取权限以预览你选定的 Apple 健康记录、将其导出为 CSV/JSON，或仅将其发送至你批准的健康服务。"
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HealthBridge uses Health access to preview and export the health records you select. It does not modify health records or write new ones."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HealthBridge, seçtiğin sağlık kayıtlarını önizlemek ve dışa aktarmak için Sağlık erişimini kullanır. Sağlık kayıtlarını güncellemez veya yeni kayıt yazmaz."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge nutzt den Zugriff auf Health, um die von dir ausgewählten Gesundheitsdaten in der Vorschau anzuzeigen und zu exportieren. Es ändert keine Gesundheitsdatensätze und schreibt keine neuen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge utilise l’accès à Santé pour prévisualiser et exporter les données de santé que vous sélectionnez. Il ne modifie pas les données de santé et n’en écrit pas de nouvelles."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge utiliza el acceso a Salud para previsualizar y exportar los registros de salud que selecciones. No modifica los registros de salud ni escribe registros nuevos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge usa l’accesso a Salute per visualizzare in anteprima ed esportare i dati sanitari selezionati. Non modifica i dati sanitari e non ne scrive di nuovi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O HealthBridge usa o acesso ao app Saúde para pré-visualizar e exportar os registros de saúde que você selecionar. Não altera registros de saúde nem grava novos."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يستخدم HealthBridge الوصول إلى تطبيق الصحة لمعاينة السجلات الصحية التي تختارها وتصديرها. ولا يعدل السجلات الصحية أو يكتب سجلات جديدة."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge はヘルスケアへのアクセスを使用して、選択した健康記録をプレビューおよびエクスポートします。健康記録を変更したり、新しい記録を書き込んだりすることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "HealthBridge 使用健康访问权限预览和导出你选择的健康记录。它不会修改健康记录，也不会写入新记录。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
