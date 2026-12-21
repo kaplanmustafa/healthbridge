@@ -219,6 +219,21 @@ final class ExportTests: XCTestCase {
             XCTAssertThrowsError(try identity.pairingBeginBody(
                 challengeData: JSONSerialization.data(withJSONObject: modified), now: now), field)
         }
+        // Foundation may collapse duplicate keys; reject them on the wire,
+        // including identical values and escaped aliases.
+        let original = try XCTUnwrap(String(data: data, encoding: .utf8))
+        for prefix in [
+            #""deviceId":"43fd21fa-4e08-4f0f-b814-c352e3f84b53","#,
+            #""deviceId":"e92d382f-601a-43b5-9c5d-f6ee22a614ac","#,
+            #""\u0064eviceId":"43fd21fa-4e08-4f0f-b814-c352e3f84b53","#,
+            #""expiresAt":1700000060000,"#,
+            #""action":"pairing.begin","# 
+        ] {
+            let duplicate = Data(("{" + prefix + original.dropFirst()).utf8)
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: duplicate, now: now))
+        }
+        let escapedKey = original.replacingOccurrences(of: #""deviceId""#, with: #""\u0064eviceId""#)
+        XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: Data(escapedKey.utf8), now: now))
         var missing = object
         missing.removeValue(forKey: "action")
         XCTAssertThrowsError(try identity.pairingBeginBody(
