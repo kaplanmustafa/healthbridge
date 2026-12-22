@@ -5782,67 +5782,67 @@
         }
       }
     },
-    "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.": {
+    "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them."
+            "value": "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them."
           }
         },
         "tr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Sadece seçilen ve iOS sürümünün desteklediği türler için okuma izni istenir. Huawei ve Xiaomi kayıtları da dahildir. GPS rotaları ve belirtiler gibi hassas türleri yalnızca paylaşmak istiyorsan seç."
+            "state": "needs_review",
+            "value": "Sadece seçilen ve iOS sürümünün desteklediği türler için okuma izni istenir. Huawei ve Xiaomi kayıtları yalnızca Apple Sağlık'ta mevcutsa ve seçimin kapsamında okunabiliyorsa dahil edilir. GPS rotaları ve belirtiler gibi hassas türleri yalnızca paylaşmak istiyorsan seç."
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Die Leseberechtigung wird nur für ausgewählte Datentypen angefragt, die deine iOS-Version unterstützt. Daten von Huawei und Xiaomi sind enthalten. Wähle sensible Datentypen wie GPS-Routen und Symptome nur aus, wenn du sie teilen möchtest."
+            "value": "Die Leseberechtigung wird nur für ausgewählte Datentypen angefragt, die deine iOS-Version unterstützt. Daten von Huawei und Xiaomi werden nur einbezogen, wenn sie in Apple Health verfügbar und im Rahmen deiner Auswahl lesbar sind. Wähle sensible Datentypen wie GPS-Routen und Symptome nur aus, wenn du sie teilen möchtest."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "L’autorisation de lecture est demandée uniquement pour les types sélectionnés pris en charge par votre version d’iOS. Les données Huawei et Xiaomi sont incluses. Ne sélectionnez les types sensibles, comme les itinéraires GPS et les symptômes, que si vous souhaitez les partager."
+            "value": "L’autorisation de lecture est demandée uniquement pour les types sélectionnés pris en charge par votre version d’iOS. Les données Huawei et Xiaomi ne sont incluses que si elles sont disponibles dans Apple Santé et lisibles dans le cadre de votre sélection. Ne sélectionnez les types sensibles, comme les itinéraires GPS et les symptômes, que si vous souhaitez les partager."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Se solicita permiso de lectura solo para los tipos seleccionados compatibles con tu versión de iOS. Se incluyen los registros de Huawei y Xiaomi. Selecciona tipos sensibles, como rutas GPS y síntomas, solo si deseas compartirlos."
+            "value": "Se solicita permiso de lectura solo para los tipos seleccionados compatibles con tu versión de iOS. Los registros de Huawei y Xiaomi solo se incluyen si están disponibles en Salud de Apple y se pueden leer dentro de tu selección. Selecciona tipos sensibles, como rutas GPS y síntomas, solo si deseas compartirlos."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "L’autorizzazione alla lettura è richiesta solo per i tipi selezionati supportati dalla tua versione di iOS. Sono inclusi i dati Huawei e Xiaomi. Seleziona tipi sensibili, come percorsi GPS e sintomi, solo se desideri condividerli."
+            "value": "L’autorizzazione alla lettura è richiesta solo per i tipi selezionati supportati dalla tua versione di iOS. I dati di Huawei e Xiaomi sono inclusi solo se disponibili in Salute di Apple e leggibili nell’ambito della tua selezione. Seleziona tipi sensibili, come percorsi GPS e sintomi, solo se desideri condividerli."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "A permissão de leitura é solicitada apenas para os tipos selecionados compatíveis com sua versão do iOS. Registros da Huawei e Xiaomi estão incluídos. Selecione tipos sensíveis, como rotas GPS e sintomas, somente se quiser compartilhá-los."
+            "value": "A permissão de leitura é solicitada apenas para os tipos selecionados compatíveis com sua versão do iOS. Os registros da Huawei e Xiaomi só são incluídos se estiverem disponíveis no app Saúde da Apple e puderem ser lidos dentro da sua seleção. Selecione tipos sensíveis, como rotas GPS e sintomas, somente se quiser compartilhá-los."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "يُطلب إذن القراءة فقط لأنواع البيانات المحددة التي يدعمها إصدار iOS لديك. تشمل السجلات بيانات Huawei وXiaomi. اختر الأنواع الحساسة، مثل مسارات GPS والأعراض، فقط إذا كنت ترغب في مشاركتها."
+            "value": "يُطلب إذن القراءة فقط لأنواع البيانات المحددة التي يدعمها إصدار iOS لديك. لا تُدرج سجلات Huawei وXiaomi إلا إذا كانت متاحة في تطبيق صحتي من Apple ويمكن قراءتها ضمن اختيارك. اختر الأنواع الحساسة، مثل مسارات GPS والأعراض، فقط إذا كنت ترغب في مشاركتها."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "読み取り許可は、選択したデータタイプのうちお使いの iOS バージョンが対応するものに対してのみ求められます。Huawei と Xiaomi の記録も含まれます。GPS ルートや症状などの機微なデータタイプは共有したい場合にのみ選択してください。"
+            "value": "読み取り許可は、選択したデータタイプのうちお使いの iOS バージョンが対応するものに対してのみ求められます。Huawei と Xiaomi の記録は、Apple のヘルスケアに存在し、選択した範囲内で読み取れる場合にのみ含まれます。GPS ルートや症状などの機微なデータタイプは共有したい場合にのみ選択してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "仅对你选择且当前 iOS 版本支持的数据类型请求读取权限。包括 Huawei 和 Xiaomi 的记录。只有在你希望共享时，才选择 GPS 路线和症状等敏感数据类型。"
+            "value": "仅对你选择且当前 iOS 版本支持的数据类型请求读取权限。仅当 Huawei 和 Xiaomi 的记录在 Apple 健康中可用且可在你所选范围内读取时，才会纳入。只有在你希望共享时，才选择 GPS 路线和症状等敏感数据类型。"
           }
         }
       }

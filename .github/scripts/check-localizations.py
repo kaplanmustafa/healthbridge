@@ -95,7 +95,7 @@ UI_KEYS = [
   "Data types",
   "Clear",
   "Select all",
-  "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.",
+  "Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.",
   "Preparing records…",
   "Prepare data",
   "Reading Apple Health records…",
