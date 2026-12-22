@@ -10,7 +10,8 @@ jobs:
     # GitHub-hosted macOS runner, no Apple signing secrets needed for simulator.
     # Standard Intel runner avoids the reported ARM64 capacity queue.
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    # Intel simulator startup and diagnostics can exceed 30 minutes.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Validate localized resources and fallback
@@ -43,6 +44,8 @@ jobs:
           # The GitHub-hosted simulator must be empty; never run this against a physical device.
           xcrun simctl shutdown "$ID" || true
           xcrun simctl erase "$ID"
+          # Boot the isolated device fully before XCTest launches its first app.
+          xcrun simctl bootstatus "$ID" -b
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Debug -destination "platform=iOS Simulator,id=$ID" -derivedDataPath "$RUNNER_TEMP/HealthBridgeDerivedData" -resultBundlePath "$RUNNER_TEMP/HealthBridgeNavigation.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -only-testing:HealthBridgeUITests test
 
       - name: Preserve synthetic simulator screenshots and test results
