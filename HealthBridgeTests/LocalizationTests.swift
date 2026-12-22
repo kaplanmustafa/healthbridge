@@ -186,4 +186,50 @@ final class LocalizationTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(1.05 / (fill + 0.05), 4.5)
         XCTAssertGreaterThanOrEqual((fill + 0.05) / (darkCard + 0.05), 3.0)
     }
+
+    // Verify packaged resources, not only the source catalog. This does not
+    // establish the accuracy of medical or privacy translations.
+    func testCompiledConsentAndPermissionPurposeResourcesAcrossAllLocales() throws {
+        let languages = ["en", "tr", "de", "fr", "es", "it", "pt-BR", "ar", "ja", "zh-Hans"]
+        let consentKeys = [
+            "I confirm that this destination is a health or fitness service and consent to its processing of my selected health data.",
+            "I confirm that this destination is a health or fitness service and consent to sending the listed data regularly.",
+            "I want to share the selected summary.",
+            "I consent to sending these three synthetic records to the test server.",
+            "Do not share invitation codes or access tokens in chat."
+        ]
+        let englishPurposes = [
+            "NSHealthShareUsageDescription": "Read access is required to preview your selected Apple Health records, export them as CSV/JSON, or send them only to a health service you approve.",
+            "NSHealthUpdateUsageDescription": "HealthBridge uses Health access to preview and export the health records you select. It does not modify health records or write new ones."
+        ]
+        for language in languages {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for key in consentKeys {
+                let localized = bundle.localizedString(forKey: key, value: "__missing__", table: nil)
+                XCTAssertNotEqual(localized, "__missing__", "\(language): \(key)")
+                XCTAssertFalse(localized.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if language == "en" {
+                    XCTAssertEqual(localized, key)
+                } else {
+                    XCTAssertNotEqual(localized, key, "\(language): unexpected English fallback")
+                }
+            }
+            for (key, english) in englishPurposes {
+                let localized = bundle.localizedString(forKey: key, value: "__missing__", table: "InfoPlist")
+                XCTAssertNotEqual(localized, "__missing__", "\(language): \(key)")
+                XCTAssertNotEqual(localized, key)
+                XCTAssertFalse(localized.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if language == "en" {
+                    XCTAssertEqual(localized, english)
+                } else {
+                    XCTAssertNotEqual(localized, english, "\(language): unexpected English permission fallback")
+                }
+            }
+            XCTAssertNotEqual(
+                bundle.localizedString(forKey: "NSHealthShareUsageDescription", value: "__missing__", table: "InfoPlist"),
+                bundle.localizedString(forKey: "NSHealthUpdateUsageDescription", value: "__missing__", table: "InfoPlist")
+            )
+        }
+    }
 }
