@@ -47,6 +47,7 @@ struct SummaryScreen: View {
                             .padding(.vertical, 5)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
                     .disabled(model.selection.isEmpty || model.busy)
                     if model.busy { ProgressView() }
                 }
@@ -258,6 +259,7 @@ struct AutomaticSyncPanel: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(sync.running || model.busy)
                 if sync.running { ProgressView() }
                 Button("Stop automatic transfer", role: .destructive) {
@@ -300,6 +302,7 @@ struct AutomaticSyncPanel: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(!accepted || model.busy || sync.running || model.selected.isEmpty ||
                           model.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                           (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
@@ -361,6 +364,7 @@ struct CloudPreviewPanel: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(running)
             DisclosureGroup("Authorized sample data transfer") {
                 VStack(alignment: .leading, spacing: 10) {

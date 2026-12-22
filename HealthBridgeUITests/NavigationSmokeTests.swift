@@ -59,6 +59,7 @@ final class NavigationSmokeTests: XCTestCase {
         try assertTitle(app, "hb.home.title", homeTitle)
         let unavailable = app.descendants(matching: .any).matching(identifier: "hb.home.privateUnavailable").firstMatch
         XCTAssertTrue(unavailable.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "Fresh local-only launch must not show an error dialog.")
         capture("\(prefix)-home")
         try selectTab(app, connections)
         try assertTitle(app, "hb.connections.title", connectionTitle)

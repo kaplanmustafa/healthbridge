@@ -1,12 +1,17 @@
 import SwiftUI
 import UIKit
 
-private enum HBDesign {
+enum HBDesign {
     static let brand = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.20, green: 0.83, blue: 0.60, alpha: 1)
             : UIColor(red: 0.02, green: 0.40, blue: 0.29, alpha: 1)
     })
+    // Keep the adaptive brand color for text/icons. White text on its
+    // bright dark-mode variant is too low contrast for primary buttons.
+    static let primaryActionRGB = (red: 12.0 / 255, green: 121.0 / 255, blue: 86.0 / 255)
+    static let primaryAction = Color(.sRGB, red: primaryActionRGB.red,
+                                     green: primaryActionRGB.green, blue: primaryActionRGB.blue)
     static let spacing: CGFloat = 16
     static let cardRadius: CGFloat = 20
 }
@@ -122,6 +127,7 @@ private struct HomeScreen: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
                 }
                 .cardStyle()
                 VStack(alignment: .leading, spacing: 12) {
@@ -273,6 +279,7 @@ private struct ExportScreen: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(model.busy || model.selected.isEmpty)
             if model.busy && model.export == nil {
                 ProgressView(value: model.progress)
@@ -342,6 +349,7 @@ private struct ExportScreen: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(!model.ready)
 
             Button(action: openIntegration) {
@@ -492,6 +500,7 @@ private struct IntegrationScreen: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(HBDesign.primaryAction)
                         .disabled(!model.ready || !model.consent || (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                         if model.busy { ProgressView() }
                     } else {

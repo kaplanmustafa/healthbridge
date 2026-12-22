@@ -29,6 +29,7 @@ struct PrivateConsentPreview: View {
                     .font(.subheadline)
                 Button("Redeem sample invitation") { flow.redeem() }
                     .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
             case .enrolled:
                 Label("Sample device session ready", systemImage: "iphone")
                     .font(.subheadline)
@@ -72,6 +73,7 @@ struct PrivateConsentPreview: View {
                     catch { failed = true }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(!flow.draft.canConfirm)
                 if failed {
                     Text("Sample permission could not be validated. Select and approve again.")

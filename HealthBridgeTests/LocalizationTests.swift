@@ -166,4 +166,24 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(bundle.localizedString(forKey: "Approve sample permission", value: nil, table: nil), approval)
         }
     }
+
+    func testBlankEndpointDoesNotRequireKeychain() throws {
+        // No Keychain operation/data is required by this regression test.
+        XCTAssertEqual(try TokenVault.load(endpoint: ""), "")
+        XCTAssertEqual(try TokenVault.load(endpoint: " \n\t "), "")
+    }
+
+    func testPrimaryActionNominalContrast() {
+        // The native borderedProminent style uses white text; compare the
+        // design token to white and the dark grouped-card background.
+        func luminance(_ channels: [Double]) -> Double {
+            let values = channels.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2]
+        }
+        let rgb = HBDesign.primaryActionRGB
+        let fill = luminance([rgb.red, rgb.green, rgb.blue])
+        let darkCard = luminance([28.0 / 255, 28.0 / 255, 30.0 / 255])
+        XCTAssertGreaterThanOrEqual(1.05 / (fill + 0.05), 4.5)
+        XCTAssertGreaterThanOrEqual((fill + 0.05) / (darkCard + 0.05), 3.0)
+    }
 }
