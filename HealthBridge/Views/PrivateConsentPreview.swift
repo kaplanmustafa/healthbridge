@@ -13,7 +13,7 @@ struct PrivateConsentPreview: View {
             Label("ChatGPT connection · Synthetic test", systemImage: "lock.shield")
                 .font(.headline)
             Text("Local synthetic rehearsal. No account is linked, no real invitation code is used, and health data is neither read nor sent.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
             switch flow.stage {
             case .idle, .expired:
                 if flow.stage == .expired {
@@ -34,7 +34,7 @@ struct PrivateConsentPreview: View {
                 Label("Sample device session ready", systemImage: "iphone")
                     .font(.subheadline)
                 Text("The session is for pairing only; it cannot read or upload health data.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 Button("Simulate sample authentication") { flow.claim() }
                     .buttonStyle(.bordered)
             case .consenting:
@@ -63,7 +63,7 @@ struct PrivateConsentPreview: View {
                     }
                 }
                 Text("The date range is fixed at confirmation. New approval is required when permission expires.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 Toggle("I approve sample read access only for the selected data types and duration.",
                        isOn: Binding(get: { flow.draft.accepted },
                                      set: { flow.setAccepted($0); failed = false }))
@@ -81,7 +81,7 @@ struct PrivateConsentPreview: View {
                 }
             case .approved:
                 Text("Local approval validated. No permission was sent to a server.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
             if flow.stage != .idle && flow.stage != .expired {
                 Button(flow.stage == .approved ? String(localized: "Revoke sample permission") : String(localized: "Cancel"),

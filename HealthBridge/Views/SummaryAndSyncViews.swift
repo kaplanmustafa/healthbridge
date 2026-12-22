@@ -20,7 +20,7 @@ struct SummaryScreen: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("hb.summary.title")
                     Text("Calculate selected measurements on this device only, for today or the last 7 or 30 days. Summaries are not sent automatically to another service.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                     Picker("Period", selection: $model.period) {
                         ForEach(SummaryPeriod.allCases) { period in
                             Text(period.title).tag(period)
@@ -61,7 +61,7 @@ struct SummaryScreen: View {
                 if let range = model.window, !model.entries.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(SummaryDisplayFormatter.interval(range, locale: locale))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(HBDesign.secondaryText)
                         ForEach(model.entries) { entry in
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
@@ -69,7 +69,7 @@ struct SummaryScreen: View {
                                     if entry.readFailed {
                                         Text("Could not read").font(.caption).foregroundStyle(.orange)
                                     } else if entry.value == nil {
-                                        Text("Records or read permission may be unavailable").font(.caption).foregroundStyle(.secondary)
+                                        Text("Records or read permission may be unavailable").font(.caption).foregroundStyle(HBDesign.secondaryText)
                                     }
                                 }
                                 Spacer()
@@ -78,13 +78,13 @@ struct SummaryScreen: View {
                                         .font(.headline.monospacedDigit())
                                         .multilineTextAlignment(.trailing)
                                 } else {
-                                    Text("—").foregroundStyle(.secondary)
+                                    Text("—").foregroundStyle(HBDesign.secondaryText)
                                 }
                             }
                             if entry.id != model.entries.last?.id { Divider() }
                         }
                         Text("Totals such as steps and energy come from HealthKit statistics. Sleep is the union of overlapping intervals marked as asleep. Results may differ from Apple Health because of source priority and period boundaries. Missing measurements are not treated as zero.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(HBDesign.secondaryText)
                         sharePanel(range: range)
                         Button("Clear summary", role: .destructive) { model.clear() }
                             .font(.caption)
@@ -124,7 +124,7 @@ struct SummaryScreen: View {
                 Label("Share summary only", systemImage: "square.and.arrow.up")
                     .font(.headline)
                 Text("The calculated summary of selected measurements, date range and read status will be shared. Raw records and device information are not included. You choose the recipient in the iOS share sheet. This may include sensitive personal data.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 ForEach(available) { metric in
                     Toggle(model.entries.first(where: { $0.id == metric.rawValue })?.definition.title ?? metric.displayTitle, isOn: Binding(
                         get: { shareDraft.selected.contains(metric) },
@@ -150,7 +150,7 @@ struct SummaryScreen: View {
                 .buttonStyle(.bordered)
                 .disabled(!shareDraft.canShare(resultID: model.resultID) || model.busy || shareItem != nil)
                 Text("Each share attempt requires selecting and approving again.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 if shareFailed {
                     Text("The summary could not be prepared for sharing. Select and approve again.")
                         .font(.caption).foregroundStyle(.orange)
@@ -211,7 +211,7 @@ struct AutomaticSyncPanel: View {
             Label("Automatic API transfer", systemImage: "arrow.triangle.2.circlepath")
                 .font(.headline)
             Text("Records from the last 48 hours are resent only to the HTTPS health service you approved. The recipient must deduplicate repeated records by UUID. Export older records manually; deleted records are not reflected automatically.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
 
             if sync.enabled {
                 if sync.hasValidLocalProfile {
@@ -268,9 +268,9 @@ struct AutomaticSyncPanel: View {
                 }
                 .buttonStyle(.bordered)
                 Text("Stopping cancels future transfers; an HTTP request already started may have reached the recipient.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             } else {
-                Text("Off").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Off").font(.subheadline.weight(.semibold)).foregroundStyle(HBDesign.secondaryText)
                 if let endpoint = try? EndpointValidator.url(from: model.endpoint) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Destination").font(.caption.weight(.semibold))
@@ -280,7 +280,7 @@ struct AutomaticSyncPanel: View {
                     Text("Enter a valid HTTPS address first.").font(.caption)
                 }
                 Text("Automatic transfer requires a Bearer token. The data types selected on the manual export screen are fixed to this permission.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 DisclosureGroup {
                     ForEach(HealthMetric.available.filter { model.selected.contains($0) }) { metric in
                         Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
@@ -308,10 +308,10 @@ struct AutomaticSyncPanel: View {
                           (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
             }
             if let status = sync.status {
-                Text(status.message).font(.caption).foregroundStyle(.secondary)
+                Text(status.message).font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
             Text("Retries occur roughly every 6 hours, or about 1 hour after an error. iOS determines background scheduling; transfers may be delayed when the device is locked or the app is force-quit. Changing the destination or token disables automatic permission.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,9 +342,9 @@ struct CloudPreviewPanel: View {
                     .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
             Text("Free test API and Neon database. Records in your Health app are neither read nor sent.")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
             Text(CloudPreviewClient.origin)
-                .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText).textSelection(.enabled)
             Button {
                 running = true
                 result = nil
@@ -369,7 +369,7 @@ struct CloudPreviewPanel: View {
             DisclosureGroup("Authorized sample data transfer") {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                     SecureField("Synthetic test upload token", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()

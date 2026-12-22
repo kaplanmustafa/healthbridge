@@ -12,6 +12,17 @@ enum HBDesign {
     static let primaryActionRGB = (red: 12.0 / 255, green: 121.0 / 255, blue: 86.0 / 255)
     static let primaryAction = Color(.sRGB, red: primaryActionRGB.red,
                                      green: primaryActionRGB.green, blue: primaryActionRGB.blue)
+    // Explicit readable secondary text on grouped cards in both appearances.
+    // The system secondary style rendered at only 3.44:1 on white in CI.
+    static func secondaryTextRGB(dark: Bool) -> (red: Double, green: Double, blue: Double) {
+        dark ? (152.0 / 255, 152.0 / 255, 159.0 / 255)
+             : (96.0 / 255, 96.0 / 255, 102.0 / 255)
+    }
+    static let secondaryText = Color(uiColor: UIColor { traits in
+        let rgb = HBDesign.secondaryTextRGB(dark: traits.userInterfaceStyle == .dark)
+        return UIColor(red: CGFloat(rgb.red), green: CGFloat(rgb.green),
+                       blue: CGFloat(rgb.blue), alpha: 1)
+    })
     static let spacing: CGFloat = 16
     static let cardRadius: CGFloat = 20
 }
@@ -121,7 +132,7 @@ private struct HomeScreen: View {
                         .accessibilityIdentifier("hb.home.privateUnavailable")
                         .font(.subheadline)
                     Text("You’ll be able to manage sharing permissions when the secure connection is ready.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                     Button(action: openIntegration) {
                         Label("Manage connections", systemImage: "link")
                             .frame(maxWidth: .infinity)
@@ -233,7 +244,7 @@ private struct ExportScreen: View {
             Divider()
             DatePicker("End date", selection: $model.endDate, in: ...Date(), displayedComponents: .date)
             Text("Start and end dates are inclusive.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
         .disabled(model.busy)
@@ -262,7 +273,7 @@ private struct ExportScreen: View {
                 if group != MetricGroup.allCases.last { Divider() }
             }
             Text("Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
         .disabled(model.busy)
@@ -283,7 +294,7 @@ private struct ExportScreen: View {
             .disabled(model.busy || model.selected.isEmpty)
             if model.busy && model.export == nil {
                 ProgressView(value: model.progress)
-                Text("Reading Apple Health records…").font(.caption).foregroundStyle(.secondary)
+                Text("Reading Apple Health records…").font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
         }
     }
@@ -308,7 +319,7 @@ private struct ExportScreen: View {
                     Spacer()
                     Text((counts[metric.rawValue] ?? 0).formatted())
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HBDesign.secondaryText)
                 }
             }
             let emptyCount = export.selectedMetrics.filter { (counts[$0] ?? 0) == 0 }.count
@@ -327,21 +338,21 @@ private struct ExportScreen: View {
                 Label("\(issues.count) data types could not be read and were not included.", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
                 ForEach(HealthMetric.available.filter { issues[$0.rawValue] != nil }) { metric in
-                    Text(metric.displayTitle).font(.caption).foregroundStyle(.secondary)
+                    Text(metric.displayTitle).font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
             }
             Text("These are raw records; overlapping measurements from different sources are retained. Zero records may mean that there are no measurements or read permission was not granted.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
             Divider()
             Picker("File format", selection: $model.format) {
                 ForEach(ExportFormat.allCases) { format in Text(format.rawValue).tag(format) }
             }
             .pickerStyle(.segmented)
             .disabled(model.busy)
-            Text(model.format.detail).font(.caption).foregroundStyle(.secondary)
+            Text(model.format.detail).font(.caption).foregroundStyle(HBDesign.secondaryText)
             if model.format == .csv, export.records.contains(where: { $0.details?.points != nil }) {
                 Text("JSON is recommended for ECG, routes and other series data. Some spreadsheet apps may truncate long cells.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
 
             Button { model.makeShareFile() } label: {
@@ -360,7 +371,7 @@ private struct ExportScreen: View {
             .disabled(!model.ready)
 
             Text("Share only with health services you trust and whose processing of your data you accept. The generated file contains sensitive personal information.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
     }
@@ -388,9 +399,9 @@ private struct MetricGroupView: View {
                     Text(group.displayTitle).font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Text(verbatim: "\(count.formatted())/\(metrics.count.formatted())").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(verbatim: "\(count.formatted())/\(metrics.count.formatted())").font(.caption.monospacedDigit()).foregroundStyle(HBDesign.secondaryText)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold)).foregroundStyle(HBDesign.secondaryText)
                 }
                 .foregroundStyle(.primary)
             }
@@ -435,7 +446,7 @@ private struct IntegrationScreen: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("hb.connections.title")
                     Text("The secure ChatGPT connection is not ready yet. Existing manual transfer options are available in advanced settings.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
 
@@ -470,7 +481,7 @@ private struct IntegrationScreen: View {
                     Button("Remove connection", role: .destructive) { confirmReset = true }
                         .font(.caption)
                     Text("The token is stored in this iPhone’s Keychain. Saving does not send data.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
                 .disabled(model.busy)
@@ -487,7 +498,7 @@ private struct IntegrationScreen: View {
                                 Text("Destination").font(.caption.weight(.semibold))
                                 Text(verbatim: url.absoluteString)
                                     .font(.caption).textSelection(.enabled)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(HBDesign.secondaryText)
                             }
                         }
                         Toggle("I confirm that this destination is a health or fitness service and consent to its processing of my selected health data.", isOn: $model.consent)
@@ -505,7 +516,7 @@ private struct IntegrationScreen: View {
                         if model.busy { ProgressView() }
                     } else {
                         Text("No data is ready to transfer. Open Select and export data from Home first.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                         Button("Return to Home", action: openExport)
                             .buttonStyle(.bordered)
                     }
@@ -514,7 +525,7 @@ private struct IntegrationScreen: View {
                             .font(.subheadline).foregroundStyle(.green)
                     }
                     Text("Manual transfer occurs only when you press this button. A successful HTTP response alone does not guarantee that the destination processed the data correctly.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
                 AutomaticSyncPanel(model: model, sync: model.autoSync)
@@ -551,7 +562,7 @@ private struct PrivacyScreen: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("hb.settings.title")
                     Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
 
@@ -560,11 +571,11 @@ private struct PrivacyScreen: View {
                     Label("Not available yet", systemImage: "lock")
                         .font(.subheadline.weight(.semibold))
                     Text("Connection requires completed secure device pairing and private server verification.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                     Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                     Text("Do not share invitation codes or access tokens in chat.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                     Button("Pairing example") { showPairingDemo = true }
                         .buttonStyle(.bordered)
                         .sheet(isPresented: $showPairingDemo) {
@@ -587,7 +598,7 @@ private struct PrivacyScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Data and permissions", icon: "checkmark.shield")
                     Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                     Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
                         .disabled(model.busy)
                     Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
@@ -602,7 +613,7 @@ private struct PrivacyScreen: View {
                     Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
                         .font(.subheadline)
                     Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
             }
@@ -742,7 +753,7 @@ private struct PairingDemoScreen: View {
                             LabeledContent("Permission expires (UTC)", value: request.expiresAt)
                         }
                         if consentError {
-                            Text("Sample permission could not be validated.").foregroundStyle(.secondary)
+                            Text("Sample permission could not be validated.").foregroundStyle(HBDesign.secondaryText)
                         }
                         Button("Reset sample permission", role: .destructive) { resetConsent() }
                     }

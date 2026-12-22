@@ -185,6 +185,15 @@ final class LocalizationTests: XCTestCase {
         let darkCard = luminance([28.0 / 255, 28.0 / 255, 30.0 / 255])
         XCTAssertGreaterThanOrEqual(1.05 / (fill + 0.05), 4.5)
         XCTAssertGreaterThanOrEqual((fill + 0.05) / (darkCard + 0.05), 3.0)
+        let lightCopy = HBDesign.secondaryTextRGB(dark: false)
+        let darkCopy = HBDesign.secondaryTextRGB(dark: true)
+        let lightCopyLuminance = luminance([lightCopy.red, lightCopy.green, lightCopy.blue])
+        let darkCopyLuminance = luminance([darkCopy.red, darkCopy.green, darkCopy.blue])
+        let lightGrouped = luminance([242.0 / 255, 242.0 / 255, 247.0 / 255])
+        XCTAssertGreaterThanOrEqual(1.05 / (lightCopyLuminance + 0.05), 4.5)
+        XCTAssertGreaterThanOrEqual((lightGrouped + 0.05) / (lightCopyLuminance + 0.05), 4.5)
+        XCTAssertGreaterThanOrEqual((darkCopyLuminance + 0.05) / (darkCard + 0.05), 4.5)
+
     }
 
     // Verify packaged resources, not only the source catalog. This does not
