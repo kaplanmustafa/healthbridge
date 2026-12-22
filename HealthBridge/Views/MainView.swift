@@ -15,8 +15,16 @@ enum HBDesign {
     // Explicit readable secondary text on grouped cards in both appearances.
     // The system secondary style rendered at only 3.44:1 on white in CI.
     static func secondaryTextRGB(dark: Bool) -> (red: Double, green: Double, blue: Double) {
-        dark ? (152.0 / 255, 152.0 / 255, 159.0 / 255)
-             : (96.0 / 255, 96.0 / 255, 102.0 / 255)
+        // Keep each arithmetic expression independently typed for Swift's solver.
+        let divisor: Double = 255.0
+        if dark {
+            let gray: Double = 152.0 / divisor
+            let blue: Double = 159.0 / divisor
+            return (red: gray, green: gray, blue: blue)
+        }
+        let gray: Double = 96.0 / divisor
+        let blue: Double = 102.0 / divisor
+        return (red: gray, green: gray, blue: blue)
     }
     static let secondaryText = Color(uiColor: UIColor { traits in
         let rgb = HBDesign.secondaryTextRGB(dark: traits.userInterfaceStyle == .dark)
