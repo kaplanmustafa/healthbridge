@@ -176,6 +176,74 @@ final class ExportTests: XCTestCase {
             audience: audience, signer: signer))
     }
 
+    func testRegisteredIdentityBuildsOnlyBoundPairingWireBodies() throws {
+        let signer = PrivateDeviceProofSigner.synthetic()
+        let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let audience = "https://mcp.example.test/mcp/private"
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let identity = try PrivateRegisteredDeviceIdentity.synthetic(deviceId: id, audience: audience, signer: signer)
+
+        let challengeRequest = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: identity.pairingBeginChallengeBody()) as? [String: String])
+        XCTAssertEqual(challengeRequest, ["deviceId": id])
+
+        let challenge = PrivateDeviceActionChallenge(audience: audience, deviceId: id,
+            action: "pairing.begin", nonce: PrivateDeviceProofChallenge.base64URL(Data(repeating: 9, count: 32)),
+            publicKeyHash: PrivateDeviceProofChallenge.hash(signer.publicKey), expiresAt: 1_700_000_060_000)
+        let data = try JSONEncoder().encode(challenge)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: identity.pairingBeginBody(challengeData: data, now: now)) as? [String: String])
+        XCTAssertEqual(Set(body.keys), Set(["deviceId", "signature"]))
+        XCTAssertEqual(body["deviceId"], id)
+        let signature = try P256.Signing.ECDSASignature(rawRepresentation:
+            PrivateDeviceProofChallenge.decode(try XCTUnwrap(body["signature"]), count: 64))
+        let key = try P256.Signing.PublicKey(x963Representation: signer.publicKey)
+        let transcript = try challenge.validatedTranscript(expectedAudience: audience,
+            registeredDeviceId: id, publicKey: signer.publicKey, now: now)
+        XCTAssertTrue(key.isValidSignature(signature, for: transcript))
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for (field, value) in [
+            ("deviceId", "e92d382f-601a-43b5-9c5d-f6ee22a614ac"),
+            ("audience", "https://other.example.test/mcp/private"),
+            ("action", "pairing.confirm"),
+            ("publicKeyHash", PrivateDeviceProofChallenge.hash(PrivateDeviceProofSigner.synthetic().publicKey)),
+            ("nonce", "invalid"),
+            ("expiresAt", "1700000060000"),
+            ("bearer", "fictional"),
+            ("ownerId", "fictional"),
+            ("signature", "fictional")
+        ] {
+            var modified = object
+            modified[field] = value
+            XCTAssertThrowsError(try identity.pairingBeginBody(
+                challengeData: JSONSerialization.data(withJSONObject: modified), now: now), field)
+        }
+        // Foundation may collapse duplicate keys; reject them on the wire,
+        // including identical values and escaped aliases.
+        let original = try XCTUnwrap(String(data: data, encoding: .utf8))
+        for prefix in [
+            #""deviceId":"43fd21fa-4e08-4f0f-b814-c352e3f84b53","#,
+            #""deviceId":"e92d382f-601a-43b5-9c5d-f6ee22a614ac","#,
+            #""\u0064eviceId":"43fd21fa-4e08-4f0f-b814-c352e3f84b53","#,
+            #""expiresAt":1700000060000,"#,
+            #""action":"pairing.begin","# 
+        ] {
+            let duplicate = Data(("{" + prefix + original.dropFirst()).utf8)
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: duplicate, now: now))
+        }
+        let escapedKey = original.replacingOccurrences(of: #""deviceId""#, with: #""\u0064eviceId""#)
+        XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: Data(escapedKey.utf8), now: now))
+        var missing = object
+        missing.removeValue(forKey: "action")
+        XCTAssertThrowsError(try identity.pairingBeginBody(
+            challengeData: JSONSerialization.data(withJSONObject: missing), now: now))
+        for invalid in [Data(), Data("[]".utf8), Data("{".utf8), Data(repeating: 32, count: 4097)] {
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: invalid, now: now))
+        }
+        XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: data, now: now.addingTimeInterval(60)))
+    }
+
     func testPrivateDeviceIdentityEnvelopeRejectsInvalidAndMismatchedBindings() throws {
         let signer = PrivateDeviceProofSigner.synthetic()
         let other = PrivateDeviceProofSigner.synthetic()

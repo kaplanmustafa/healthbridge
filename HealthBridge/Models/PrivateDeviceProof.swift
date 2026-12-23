@@ -258,6 +258,54 @@ struct PrivateRegisteredDeviceIdentity {
         try signer.signPairingBegin(challenge: challenge, expectedAudience: audience,
                                    registeredDeviceId: deviceId, now: now)
     }
+
+    // Offline wire bodies for the synthetic proof-action rehearsal. No URL,
+    // bearer, transport, persistence or consent operation is involved here.
+    private struct ChallengeRequest: Encodable {
+        let deviceId: String
+    }
+
+    private struct BeginRequest: Encodable {
+        let deviceId: String
+        let signature: String
+    }
+
+    func pairingBeginChallengeBody() throws -> Data {
+        try JSONEncoder().encode(ChallengeRequest(deviceId: deviceId))
+    }
+
+    // Validate the flat wire grammar before Foundation can collapse duplicate keys.
+    // Escaped member names are deliberately not part of this private contract.
+    private static func hasUniqueChallengeFields(_ data: Data) -> Bool {
+        guard let json = String(data: data, encoding: .utf8) else { return false }
+        let whitespace = #"[ \t\r\n]*"#
+        let pair = #""([A-Za-z]+)"[ \t\r\n]*:[ \t\r\n]*(?:"(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"|-?(?:0|[1-9][0-9]*))"#
+        let grammar = "\\A" + whitespace + "\\{" + whitespace + pair
+            + "(?:" + whitespace + "," + whitespace + pair + ")*"
+            + whitespace + "\\}" + whitespace + "\\z"
+        let range = NSRange(json.startIndex..<json.endIndex, in: json)
+        guard let full = try? NSRegularExpression(pattern: grammar),
+              full.firstMatch(in: json, range: range) != nil,
+              let members = try? NSRegularExpression(pattern: pair) else { return false }
+        let keys = members.matches(in: json, range: range).compactMap { match -> String? in
+            guard let keyRange = Range(match.range(at: 1), in: json) else { return nil }
+            return String(json[keyRange])
+        }
+        return keys.count == 6 &&
+            Set(keys) == Set(["audience", "deviceId", "action", "nonce", "publicKeyHash", "expiresAt"])
+    }
+
+    /// Accept only the documented challenge fields and sign against the local
+    /// registration. The response cannot supply a new device ID, key or audience.
+    func pairingBeginBody(challengeData: Data, now: Date = Date()) throws -> Data {
+        guard !challengeData.isEmpty, challengeData.count <= 4096,
+              Self.hasUniqueChallengeFields(challengeData) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        let challenge = try JSONDecoder().decode(PrivateDeviceActionChallenge.self, from: challengeData)
+        let signature = try signPairingBegin(challenge: challenge, now: now)
+        return try JSONEncoder().encode(BeginRequest(deviceId: deviceId, signature: signature))
+    }
 }
 
 /// Internal Keychain foundation only. A trusted future caller must verify the
