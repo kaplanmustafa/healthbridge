@@ -1,10 +1,16 @@
 name: iOS CI
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+# Each pull request commit is tested once; every merged main commit is tested again.
+# Cancel only superseded PR runs; never cancel main release-provenance checks.
+concurrency:
+  group: ios-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build-and-test:
     # GitHub-hosted macOS runner, no Apple signing secrets needed for simulator.
@@ -36,12 +42,20 @@ jobs:
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
 
   navigation-ui:
-    # Keep UI tests on a clean simulator with their own time budget.
-    # The ARM64 image previously completed all three navigation cases.
-    runs-on: macos-26
+    # The macOS 26 ARM64 pool repeatedly cancelled before any steps ran.
+    # Use the standard/free macOS 15 ARM64 image with its installed Xcode 26.3
+    # and iOS 26.2 simulator. Keep every navigation assertion and artifact.
+    runs-on: macos-15
     timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - name: Verify navigation Xcode and runtime
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list runtimes available
       - name: Select available iPhone simulator
         id: simulator
         shell: bash
