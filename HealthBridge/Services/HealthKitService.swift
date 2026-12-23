@@ -12,7 +12,7 @@ final class HealthKitService {
         guard !metrics.isEmpty else { throw HealthBridgeError.emptySelection }
         var types: Set<HKObjectType> = []
         for metric in metrics {
-            guard let type = metric.sampleType else { throw HealthBridgeError.unsupportedMetric(metric.title) }
+            guard let type = metric.sampleType else { throw HealthBridgeError.unsupportedMetric(metric.displayTitle) }
             types.insert(type)
         }
         // Reading routes requires read permission for workouts as well.
@@ -36,7 +36,7 @@ final class HealthKitService {
             try Task.checkCancellation()
             // Commit a type only when all its samples have been read successfully.
             do {
-                guard let type = metric.sampleType else { throw HealthBridgeError.unsupportedMetric(metric.title) }
+                guard let type = metric.sampleType else { throw HealthBridgeError.unsupportedMetric(metric.displayTitle) }
                 let remaining = Self.maxRecords - records.count
                 let samples = try await query(type: type, predicate: predicate, limit: remaining + 1)
                 guard samples.count <= remaining else { throw HealthBridgeError.tooManyRecords }
@@ -113,7 +113,7 @@ final class HealthKitService {
                 value = numeric
                 unit = "count/h"
             } else {
-                throw HealthBridgeError.incompatibleUnit(metric.title)
+                throw HealthBridgeError.incompatibleUnit(metric.displayTitle)
             }
         } else if let event = sample as? HKCategorySample {
             code = UInt(exactly: event.value)
@@ -215,7 +215,7 @@ final class HealthKitService {
             details = RecordDetails(codes: ["kind": Int(mood.kind.rawValue), "valenceClassification": Int(mood.valenceClassification.rawValue)],
                                     codeLists: ["labels": mood.labels.map { Int($0.rawValue) }, "associations": mood.associations.map { Int($0.rawValue) }])
         } else {
-            throw HealthBridgeError.unsupportedMetric(metric.title)
+            throw HealthBridgeError.unsupportedMetric(metric.displayTitle)
         }
 
         return HealthRecord(id: sample.uuid, metric: metric.rawValue, startDate: sample.startDate,

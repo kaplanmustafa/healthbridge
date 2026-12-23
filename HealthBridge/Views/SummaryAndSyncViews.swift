@@ -8,25 +8,28 @@ struct SummaryScreen: View {
     @State private var shareItem: LocalSummaryShareItem?
     @State private var shareFailed = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Sağlık verilerini özetle", systemImage: "chart.bar.xaxis")
+                    Label("Summarize health data", systemImage: "chart.bar.xaxis")
                         .font(.title2.bold())
                         .foregroundStyle(.tint)
-                    Text("Seçtiğin ölçümleri bugün, son 7 veya 30 gün için yalnızca bu cihazda hesapla. Özetler kendiliğinden başka bir hizmete gönderilmez.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Picker("Dönem", selection: $model.period) {
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.summary.title")
+                    Text("Calculate selected measurements on this device only, for today or the last 7 or 30 days. Summaries are not sent automatically to another service.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                    Picker("Period", selection: $model.period) {
                         ForEach(SummaryPeriod.allCases) { period in
                             Text(period.title).tag(period)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    DisclosureGroup("Ölçümler (\(model.selection.count))") {
+                    .pickerStyle(.menu)
+                    DisclosureGroup("\(model.selection.count) measurements") {
                         ForEach(SummaryMetric.catalog) { definition in
-                            Toggle(definition.metric.title, isOn: Binding(
+                            Toggle(definition.title, isOn: Binding(
                                 get: { model.selection.contains(definition.metric) },
                                 set: { selected in
                                     if selected { model.selection.insert(definition.metric) }
@@ -39,11 +42,12 @@ struct SummaryScreen: View {
                     Button {
                         Task { await model.refresh() }
                     } label: {
-                        Label(model.busy ? "Hesaplanıyor…" : "Özeti hesapla", systemImage: "arrow.clockwise")
+                        Label(model.busy ? String(localized: "Calculating…") : String(localized: "Calculate summary"), systemImage: "arrow.clockwise")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
                     .disabled(model.selection.isEmpty || model.busy)
                     if model.busy { ProgressView() }
                 }
@@ -56,33 +60,33 @@ struct SummaryScreen: View {
                 }
                 if let range = model.window, !model.entries.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("\(range.start.formatted(date: .abbreviated, time: .omitted)) – \(range.end.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(SummaryDisplayFormatter.interval(range, locale: locale))
+                            .font(.caption).foregroundStyle(HBDesign.secondaryText)
                         ForEach(model.entries) { entry in
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(entry.definition.title).font(.subheadline.weight(.medium))
                                     if entry.readFailed {
-                                        Text("Okunamadı").font(.caption).foregroundStyle(.orange)
+                                        Text("Could not read").font(.caption).foregroundStyle(.orange)
                                     } else if entry.value == nil {
-                                        Text("Kayıt veya okuma izni olmayabilir").font(.caption).foregroundStyle(.secondary)
+                                        Text("Records or read permission may be unavailable").font(.caption).foregroundStyle(HBDesign.secondaryText)
                                     }
                                 }
                                 Spacer()
                                 if let value = entry.value {
-                                    Text(display(value, unit: entry.unit))
+                                    Text(SummaryDisplayFormatter.value(value, unit: entry.unit, locale: locale))
                                         .font(.headline.monospacedDigit())
                                         .multilineTextAlignment(.trailing)
                                 } else {
-                                    Text("—").foregroundStyle(.secondary)
+                                    Text("—").foregroundStyle(HBDesign.secondaryText)
                                 }
                             }
                             if entry.id != model.entries.last?.id { Divider() }
                         }
-                        Text("Adım ve enerji gibi toplamlar HealthKit istatistiklerinden gelir; uyku, uyku olarak işaretlenmiş örtüşen sürelerin birleşimidir. Kaynak önceliği ve dönem sınırları nedeniyle Apple Sağlık ekranından farklı olabilir. Eksik ölçüm sıfır kabul edilmez.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text("Totals such as steps and energy come from HealthKit statistics. Sleep is the union of overlapping intervals marked as asleep. Results may differ from Apple Health because of source priority and period boundaries. Missing measurements are not treated as zero.")
+                            .font(.caption).foregroundStyle(HBDesign.secondaryText)
                         sharePanel(range: range)
-                        Button("Özeti temizle", role: .destructive) { model.clear() }
+                        Button("Clear summary", role: .destructive) { model.clear() }
                             .font(.caption)
                     }
                     .padding(16)
@@ -117,12 +121,12 @@ struct SummaryScreen: View {
         return VStack(alignment: .leading, spacing: 10) {
             if !available.isEmpty {
                 Divider()
-                Label("Yalnızca özeti paylaş", systemImage: "square.and.arrow.up")
+                Label("Share summary only", systemImage: "square.and.arrow.up")
                     .font(.headline)
-                Text("Seçilen ölçümlerin hesaplanmış özeti, tarih aralığı ve okuma durumu paylaşılır. Ham kayıtlar veya cihaz bilgileri dahil edilmez. Alıcıyı iOS paylaşım ekranından sen seçersin. Bu işlem hassas kişisel veri içerebilir.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("The calculated summary of selected measurements, date range and read status will be shared. Raw records and device information are not included. You choose the recipient in the iOS share sheet. This may include sensitive personal data.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 ForEach(available) { metric in
-                    Toggle(metric.title, isOn: Binding(
+                    Toggle(model.entries.first(where: { $0.id == metric.rawValue })?.definition.title ?? metric.displayTitle, isOn: Binding(
                         get: { shareDraft.selected.contains(metric) },
                         set: { value in
                             shareDraft.setMetric(metric, enabled: value)
@@ -130,7 +134,7 @@ struct SummaryScreen: View {
                         }
                     ))
                 }
-                Toggle("Seçtiğim özeti paylaşmak istiyorum.", isOn: Binding(
+                Toggle("I want to share the selected summary.", isOn: Binding(
                     get: { shareDraft.canShare(resultID: model.resultID) },
                     set: { value in
                         shareDraft.setAccepted(value, resultID: model.resultID)
@@ -140,15 +144,15 @@ struct SummaryScreen: View {
                 Button {
                     openShare(expectedRange: range)
                 } label: {
-                    Label("Paylaşım ekranını aç", systemImage: "square.and.arrow.up")
+                    Label("Open share sheet", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .disabled(!shareDraft.canShare(resultID: model.resultID) || model.busy || shareItem != nil)
-                Text("Her paylaşım denemesi için yeniden seçim ve onay gerekir.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Each share attempt requires selecting and approving again.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 if shareFailed {
-                    Text("Özet paylaşıma hazırlanamadı. Seçimini ve onayını yenile.")
+                    Text("The summary could not be prepared for sharing. Select and approve again.")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
@@ -176,10 +180,6 @@ struct SummaryScreen: View {
         shareFailed = false
     }
 
-    private func display(_ value: Double, unit: String) -> String {
-        let formatted = value.formatted(.number.precision(.fractionLength(0...2)))
-        return unit == "count" ? formatted : "\(formatted) \(unit)"
-    }
 }
 
 private struct LocalSummaryShareItem: Identifiable {
@@ -208,81 +208,110 @@ struct AutomaticSyncPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Otomatik API aktarımı", systemImage: "arrow.triangle.2.circlepath")
+            Label("Automatic API transfer", systemImage: "arrow.triangle.2.circlepath")
                 .font(.headline)
-            Text("Son 48 saatin kayıtları, yalnızca onayladığın HTTPS sağlık hizmetine tekrar gönderilir. Alıcı UUID ile tekrarlanan kayıtları tekilleştirmelidir. Daha eski kayıtları manuel aktar; silinen kayıtlar otomatik yansıtılmaz.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Records from the last 48 hours are resent only to the HTTPS health service you approved. The recipient must deduplicate repeated records by UUID. Export older records manually; deleted records are not reflected automatically.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
 
             if sync.enabled {
-                Label("Etkin", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green).font(.subheadline.weight(.semibold))
-                if let profile = sync.profile {
-                    Text("Hedef: \(profile.endpoint)").font(.caption).textSelection(.enabled)
-                    DisclosureGroup("Onaylı veri türleri (\(profile.metrics.count))") {
+                if sync.hasValidLocalProfile {
+                    Label("Local automatic transfer enabled", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green).font(.subheadline.weight(.semibold))
+                } else {
+                    Label("Saved setting; local configuration not yet validated.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.subheadline.weight(.semibold))
+                }
+                if sync.hasValidLocalProfile, let profile = sync.profile {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Destination").font(.caption.weight(.semibold))
+                        Text(verbatim: profile.endpoint).font(.caption).textSelection(.enabled)
+                    }
+                    DisclosureGroup {
                         ForEach(HealthMetric.allCases.filter { profile.metrics.contains($0) }) { metric in
-                            Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } label: {
+                        HStack {
+                            Text("Approved data types")
+                            Text(profile.metrics.count, format: .number)
                         }
                     }
-                } else {
-                    Text("Kayıtlı izin cihaz açıldığında kontrol edilecek.").font(.caption)
                 }
                 if let last = sync.lastAttempt {
-                    Text("Son deneme: \(last.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Last attempt").font(.caption.weight(.semibold))
+                        Text(last.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                    }
                 }
                 if let success = sync.lastSuccess {
-                    Text("Son başarılı HTTP aktarımı: \(success.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Last successful HTTP transfer").font(.caption.weight(.semibold))
+                        Text(success.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                    }
                 }
-                if let status = sync.status { Text(status).font(.caption).foregroundStyle(.secondary) }
                 if let warning = sync.scheduleWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
                 Button {
                     Task { await sync.runIfDue(force: true) }
                 } label: {
-                    Label(sync.running ? "Aktarılıyor…" : "Şimdi senkronize et", systemImage: "arrow.clockwise")
+                    Label(sync.running ? String(localized: "Transferring…") : String(localized: "Sync now"), systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(sync.running || model.busy)
                 if sync.running { ProgressView() }
-                Button("Otomatik aktarımı durdur", role: .destructive) {
+                Button("Stop automatic transfer", role: .destructive) {
                     accepted = false
                     model.stopAutomaticSync()
                 }
                 .buttonStyle(.bordered)
-                Text("Durdurmak gelecekteki gönderimleri iptal eder; başlamış bir HTTP isteği karşı tarafa ulaşmış olabilir.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Stopping cancels future transfers; an HTTP request already started may have reached the recipient.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             } else {
-                Text("Kapalı").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Off").font(.subheadline.weight(.semibold)).foregroundStyle(HBDesign.secondaryText)
                 if let endpoint = try? EndpointValidator.url(from: model.endpoint) {
-                    Text("Hedef: \(endpoint.absoluteString)").font(.caption).textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Destination").font(.caption.weight(.semibold))
+                        Text(verbatim: endpoint.absoluteString).font(.caption).textSelection(.enabled)
+                    }
                 } else {
-                    Text("Önce geçerli bir HTTPS adresi gir.").font(.caption)
+                    Text("Enter a valid HTTPS address first.").font(.caption)
                 }
-                Text("Otomatik aktarım için Bearer anahtarı zorunludur. Aktarım sekmesindeki seçili türler bu izne sabitlenir.")
-                    .font(.caption).foregroundStyle(.secondary)
-                DisclosureGroup("Gönderilecek veri türleri (\(model.selected.count))") {
+                Text("Automatic transfer requires a Bearer token. The data types selected on the manual export screen are fixed to this permission.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                DisclosureGroup {
                     ForEach(HealthMetric.available.filter { model.selected.contains($0) }) { metric in
-                        Text(metric.title).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(metric.displayTitle).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } label: {
+                    HStack {
+                        Text("Data types to send")
+                        Text(model.selected.count, format: .number)
                     }
                 }
-                Toggle("Bu hedefin sağlık/fitness hizmeti olduğunu ve listelenen verilerin düzenli olarak gönderilmesini onaylıyorum.", isOn: $accepted)
+                Toggle("I confirm that this destination is a health or fitness service and consent to sending the listed data regularly.", isOn: $accepted)
                     .font(.subheadline)
                 Button {
                     let consent = accepted
                     accepted = false
                     Task { await model.enableAutomaticSync(consent: consent) }
                 } label: {
-                    Label("Etkinleştir ve ilk aktarımı dene", systemImage: "checkmark.shield")
+                    Label("Enable and try first transfer", systemImage: "checkmark.shield")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(!accepted || model.busy || sync.running || model.selected.isEmpty ||
                           model.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                           (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
             }
-            Text("Yaklaşık 6 saatte bir, hatadan sonra yaklaşık 1 saatte yeniden denenir. iOS arka plan zamanlamasını belirler; cihaz kilitli veya uygulama zorla kapatılmışsa gecikebilir. Hedef veya anahtar değişirse otomatik izin kapanır.")
-                .font(.caption).foregroundStyle(.secondary)
+            if let status = sync.status {
+                Text(status.message).font(.caption).foregroundStyle(HBDesign.secondaryText)
+            }
+            Text("Retries occur roughly every 6 hours, or about 1 hour after an error. iOS determines background scheduling; transfers may be delayed when the device is locked or the app is force-quit. Changing the destination or token disables automatic permission.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,17 +334,17 @@ struct CloudPreviewPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("HealthBridge bulut önizleme", systemImage: "cloud")
+                Label("HealthBridge cloud preview", systemImage: "cloud")
                     .font(.headline)
                 Spacer()
-                Text("TEST").font(.caption2.bold())
+                Text("Test").font(.caption2.bold())
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
-            Text("Ücretsiz test API'si ve Neon veritabanı. Sağlık uygulamandaki kayıtlar okunmaz veya gönderilmez.")
-                .font(.subheadline).foregroundStyle(.secondary)
+            Text("Free test API and Neon database. Records in your Health app are neither read nor sent.")
+                .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
             Text(CloudPreviewClient.origin)
-                .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                .font(.caption).foregroundStyle(HBDesign.secondaryText).textSelection(.enabled)
             Button {
                 running = true
                 result = nil
@@ -324,27 +353,28 @@ struct CloudPreviewPanel: View {
                     do {
                         try await CloudPreviewClient().check()
                         succeeded = true
-                        result = "API ve veritabanı erişilebilir • Yalnızca sentetik önizleme"
+                        result = String(localized: "API and database are reachable. Synthetic preview only.")
                     } catch {
                         succeeded = false
-                        result = "Bağlantı doğrulanamadı. Ücretsiz sunucu uyku modunda olabilir; biraz sonra tekrar dene."
+                        result = String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
                     }
                 }
             } label: {
-                Label("Bulut bağlantısını test et", systemImage: "checkmark.shield")
+                Label("Test cloud connection", systemImage: "checkmark.shield")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(running)
-            DisclosureGroup("Yetkili örnek veri gönderimi") {
+            DisclosureGroup("Authorized sample data transfer") {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Yalnızca uygulamaya gömülü 3 yapay kayıt (adım, yağ oranı ve uyku) gönderilir. Bu alan yönetici anahtarı için değildir; süreli upload anahtarı kullan. Anahtar kaydedilmez.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    SecureField("Sentetik test upload anahtarı", text: $token)
+                    Text("Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved.")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                    SecureField("Synthetic test upload token", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
-                    Toggle("Bu 3 yapay kaydın test sunucusuna gönderilmesini onaylıyorum.", isOn: $accepted)
+                    Toggle("I consent to sending these three synthetic records to the test server.", isOn: $accepted)
                         .font(.subheadline)
                     Button {
                         let credential = token
@@ -358,18 +388,18 @@ struct CloudPreviewPanel: View {
                             do {
                                 let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
                                 succeeded = true
-                                result = "Sentetik aktarım başarılı • \(count) yapay kayıt kabul edildi"
+                                result = String(localized: "Synthetic records accepted") + ": " + count.formatted()
                             } catch {
                                 succeeded = false
                                 if case HealthBridgeError.httpError(let code) = error {
-                                    result = "Test tamamlanamadı • HTTP \(code). Anahtarın upload yetkisini ve süresini kontrol et."
+                                    result = String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
                                 } else {
-                                    result = "Test tamamlanamadı. Bağlantıyı ve test anahtarını kontrol et."
+                                    result = String(localized: "Test failed. Check the connection and test token.")
                                 }
                             }
                         }
                     } label: {
-                        Label("Yapay kayıtları gönder", systemImage: "paperplane")
+                        Label("Send synthetic records", systemImage: "paperplane")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -378,7 +408,7 @@ struct CloudPreviewPanel: View {
                 .disabled(running)
                 .padding(.top, 8)
             }
-            if running { ProgressView("Sunucu yanıtı bekleniyor…").font(.caption) }
+            if running { ProgressView("Waiting for server response…").font(.caption) }
             if let result {
                 Label(result, systemImage: succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(succeeded ? Color.green : Color.orange)

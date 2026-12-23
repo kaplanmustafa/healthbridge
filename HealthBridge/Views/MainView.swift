@@ -1,7 +1,40 @@
 import SwiftUI
 import UIKit
 
-private let brand = Color(red: 0.03, green: 0.47, blue: 0.54)
+enum HBDesign {
+    static let brand = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.20, green: 0.83, blue: 0.60, alpha: 1)
+            : UIColor(red: 0.02, green: 0.40, blue: 0.29, alpha: 1)
+    })
+    // Keep the adaptive brand color for text/icons. White text on its
+    // bright dark-mode variant is too low contrast for primary buttons.
+    static let primaryActionRGB = (red: 12.0 / 255, green: 121.0 / 255, blue: 86.0 / 255)
+    static let primaryAction = Color(.sRGB, red: primaryActionRGB.red,
+                                     green: primaryActionRGB.green, blue: primaryActionRGB.blue)
+    // Explicit readable secondary text on grouped cards in both appearances.
+    // The system secondary style rendered at only 3.44:1 on white in CI.
+    static func secondaryTextRGB(dark: Bool) -> (red: Double, green: Double, blue: Double) {
+        // Keep each arithmetic expression independently typed for Swift's solver.
+        let divisor: Double = 255.0
+        if dark {
+            let gray: Double = 152.0 / divisor
+            let blue: Double = 159.0 / divisor
+            return (red: gray, green: gray, blue: blue)
+        }
+        let gray: Double = 96.0 / divisor
+        let blue: Double = 102.0 / divisor
+        return (red: gray, green: gray, blue: blue)
+    }
+    static let secondaryText = Color(uiColor: UIColor { traits in
+        let rgb = HBDesign.secondaryTextRGB(dark: traits.userInterfaceStyle == .dark)
+        return UIColor(red: CGFloat(rgb.red), green: CGFloat(rgb.green),
+                       blue: CGFloat(rgb.blue), alpha: 1)
+    })
+    static let spacing: CGFloat = 16
+    static let cardRadius: CGFloat = 20
+}
+private let brand = HBDesign.brand
 
 @MainActor
 struct MainView: View {
@@ -9,40 +42,32 @@ struct MainView: View {
     @State private var tab: Tab = .export
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab { case export, summary, integration, settings }
+    enum Tab { case export, integration, settings }
 
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                ExportScreen(model: model, openIntegration: { tab = .integration })
+                HomeScreen(model: model, openIntegration: { tab = .integration })
                     .navigationTitle("HealthBridge")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Aktarım", systemImage: "square.and.arrow.up") }
+            .tabItem { Label("Home", systemImage: "house") }
             .tag(Tab.export)
 
             NavigationStack {
-                SummaryScreen(model: model.summary)
-                    .navigationTitle("Sağlık özeti")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Özet", systemImage: "chart.bar.xaxis") }
-            .tag(Tab.summary)
-
-            NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
-                    .navigationTitle("API bağlantısı")
+                    .navigationTitle("Connections")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Bağlantı", systemImage: "point.3.connected.trianglepath.dotted") }
+            .tabItem { Label("Connections", systemImage: "link") }
             .tag(Tab.integration)
 
             NavigationStack {
                 PrivacyScreen(model: model)
-                    .navigationTitle("Ayarlar")
+                    .navigationTitle("Settings")
                     .navigationBarTitleDisplayMode(.inline)
             }
-            .tabItem { Label("Ayarlar", systemImage: "gearshape") }
+            .tabItem { Label("Settings", systemImage: "gearshape") }
             .tag(Tab.settings)
         }
         .tint(brand)
@@ -57,7 +82,7 @@ struct MainView: View {
             get: { model.alert != nil },
             set: { if !$0 { model.alert = nil } }
         )) {
-            Button("Tamam", role: .cancel) { model.alert = nil }
+            Button("OK", role: .cancel) { model.alert = nil }
         } message: { Text(model.alert ?? "") }
         .sheet(item: $model.sharedFile) { file in
             ShareSheet(url: file.url) {
@@ -95,11 +120,70 @@ private struct ShareSheet: UIViewControllerRepresentable {
 }
 
 @MainActor
+private struct HomeScreen: View {
+    @ObservedObject var model: ExportViewModel
+    let openIntegration: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: HBDesign.spacing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "heart.text.square.fill")
+                        .font(.largeTitle).foregroundStyle(brand)
+                        .accessibilityHidden(true)
+                    Text("Your health data, under your control.")
+                        .accessibilityIdentifier("hb.home.title")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label("ChatGPT access is not available yet", systemImage: "lock.shield")
+                        .accessibilityIdentifier("hb.home.privateUnavailable")
+                        .font(.subheadline)
+                    Text("You’ll be able to manage sharing permissions when the secure connection is ready.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                    Button(action: openIntegration) {
+                        Label("Manage connections", systemImage: "link")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
+                }
+                .cardStyle()
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Health data", icon: "heart")
+                    NavigationLink {
+                        ExportScreen(model: model, openIntegration: openIntegration)
+                            .navigationTitle("Manual export")
+                    } label: {
+                        Label("Select and export data", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("hb.home.manualExport")
+                    Divider()
+                    NavigationLink {
+                        SummaryScreen(model: model.summary)
+                            .navigationTitle("Health summary")
+                    } label: {
+                        Label("View health summary", systemImage: "chart.bar.xaxis")
+                    }
+                    .accessibilityIdentifier("hb.home.summary")
+                }
+                .cardStyle()
+                AutomaticSyncPanel(model: model, sync: model.autoSync)
+            }
+            .padding(HBDesign.spacing)
+            .frame(maxWidth: 650)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+}
+
+@MainActor
 private struct ExportScreen: View {
     @ObservedObject var model: ExportViewModel
     let openIntegration: () -> Void
-    private let ranges = [7, 30, 90]
     @State private var showEmptyMetrics = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
@@ -119,52 +203,56 @@ private struct ExportScreen: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Image(systemName: "heart.text.square.fill")
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(.white)
-                Spacer()
-                Label("Yerel işleme", systemImage: "lock.shield")
+                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Label("On-device processing", systemImage: "lock.shield")
                     .font(.caption.weight(.semibold))
                     .padding(8)
                     .background(.white.opacity(0.15), in: Capsule())
             }
-            Text("Sağlık verilerin,\nsenin kontrolünde.")
+            Text("Your health data, under your control.")
+                .accessibilityIdentifier("hb.export.title")
+                .accessibilityAddTraits(.isHeader)
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Apple Sağlık kayıtlarını seç, önizle ve istediğin uyumlu hizmete aktar.")
+            Text("Select, preview and export Apple Health records to a compatible service of your choice.")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.88))
-            HStack {
-                Text("\(model.selected.count) veri türü seçili")
-                Spacer()
-                Text(model.permissionRequested ? "İzin isteği yapıldı" : "İzin henüz istenmedi")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(model.selected.count) data types selected")
+                Text(model.permissionRequested
+                     ? String(localized: "Permission request made")
+                     : String(localized: "Permission not requested yet"))
             }
             .font(.caption.weight(.medium))
             .padding(.top, 4)
         }
         .foregroundStyle(.white)
         .padding(22)
-        .background(LinearGradient(colors: [brand, Color(red: 0.06, green: 0.29, blue: 0.39)],
+        .background(LinearGradient(colors: [Color(red: 0.02, green: 0.36, blue: 0.26), Color(red: 0.06, green: 0.29, blue: 0.39)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 24))
     }
 
     private var dates: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("Tarih aralığı", icon: "calendar")
-            HStack(spacing: 8) {
-                ForEach(ranges, id: \.self) { days in
-                    Button("Son \(days) gün") { model.setRange(days: days) }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                }
+            sectionTitle("Date range", icon: "calendar")
+            Menu("Quick range") {
+                Button("Last 7 days") { model.setRange(days: 7) }
+                Button("Last 30 days") { model.setRange(days: 30) }
+                Button("Last 90 days") { model.setRange(days: 90) }
             }
-            DatePicker("Başlangıç", selection: $model.startDate, in: ...Date(), displayedComponents: .date)
+            .buttonStyle(.bordered)
+            DatePicker("Start date", selection: $model.startDate, in: ...Date(), displayedComponents: .date)
             Divider()
-            DatePicker("Bitiş", selection: $model.endDate, in: ...Date(), displayedComponents: .date)
-            Text("Başlangıç ve bitiş günleri dahildir.")
-                .font(.caption).foregroundStyle(.secondary)
+            DatePicker("End date", selection: $model.endDate, in: ...Date(), displayedComponents: .date)
+            Text("Start and end dates are inclusive.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
         .disabled(model.busy)
@@ -172,19 +260,28 @@ private struct ExportScreen: View {
 
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("Veri türleri", icon: "heart.text.clipboard")
-                Spacer()
-                Button(model.selected.count == HealthMetric.available.count ? "Temizle" : "Tümü (\(HealthMetric.available.count))") {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Data types", icon: "heart.text.clipboard")
+                Button {
                     model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
-                }.font(.subheadline.weight(.medium))
+                } label: {
+                    if model.selected.count == HealthMetric.available.count {
+                        Text("Clear")
+                    } else {
+                        HStack {
+                            Text("Select all")
+                            Text(HealthMetric.available.count, format: .number)
+                        }
+                    }
+                }
+                .font(.subheadline.weight(.medium))
             }
             ForEach(MetricGroup.allCases) { group in
                 MetricGroupView(group: group, model: model)
                 if group != MetricGroup.allCases.last { Divider() }
             }
-            Text("Sadece seçilen ve iOS sürümünün desteklediği türler için okuma izni istenir. Huawei ve Xiaomi kayıtları da dahildir. GPS rotaları ve belirtiler gibi hassas türleri yalnızca paylaşmak istiyorsan seç.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
         .disabled(model.busy)
@@ -195,16 +292,17 @@ private struct ExportScreen: View {
             Button {
                 Task { await model.prepare() }
             } label: {
-                Label(model.busy && model.export == nil ? "Kayıtlar hazırlanıyor…" : "Verileri hazırla",
+                Label(model.busy && model.export == nil ? String(localized: "Preparing records…") : String(localized: "Prepare data"),
                       systemImage: "arrow.clockwise")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(model.busy || model.selected.isEmpty)
             if model.busy && model.export == nil {
                 ProgressView(value: model.progress)
-                Text("Apple Sağlık kayıtları okunuyor…").font(.caption).foregroundStyle(.secondary)
+                Text("Reading Apple Health records…").font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
         }
     }
@@ -214,67 +312,74 @@ private struct ExportScreen: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    sectionTitle("Aktarım önizlemesi", icon: "checkmark.shield")
-                    Text("\(export.records.count.formatted()) kayıt")
+                    sectionTitle("Export preview", icon: "checkmark.shield")
+                    Text("\(export.records.count) records")
                         .font(.system(.title, design: .rounded, weight: .bold))
                 }
                 Spacer()
-                Button("Temizle", role: .destructive) { model.invalidatePreview() }
+                Button("Clear", role: .destructive) { model.invalidatePreview() }
                     .font(.caption)
                     .disabled(model.busy)
             }
             ForEach(HealthMetric.allCases.filter { export.selectedMetrics.contains($0.rawValue) && (showEmptyMetrics || (counts[$0.rawValue] ?? 0) > 0) }) { metric in
                 HStack {
-                    Text(metric.title).font(.subheadline)
+                    Text(metric.displayTitle).font(.subheadline)
                     Spacer()
                     Text((counts[metric.rawValue] ?? 0).formatted())
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HBDesign.secondaryText)
                 }
             }
             let emptyCount = export.selectedMetrics.filter { (counts[$0] ?? 0) == 0 }.count
             if emptyCount > 0 {
-                Button(showEmptyMetrics ? "Boş türleri gizle" : "Kaydı olmayan \(emptyCount) türü göster") {
+                Button {
                     showEmptyMetrics.toggle()
-                }.font(.caption.weight(.medium))
+                } label: {
+                    HStack {
+                        Text(showEmptyMetrics ? String(localized: "Hide types without records") : String(localized: "Show types without records"))
+                        Text(emptyCount, format: .number)
+                    }
+                }
+                .font(.caption.weight(.medium))
             }
             if let issues = export.readIssues, !issues.isEmpty {
-                Label("\(issues.count) tür okunamadı; bu türler aktarılmadı.", systemImage: "exclamationmark.triangle.fill")
+                Label("\(issues.count) data types could not be read and were not included.", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
                 ForEach(HealthMetric.available.filter { issues[$0.rawValue] != nil }) { metric in
-                    Text(metric.title).font(.caption).foregroundStyle(.secondary)
+                    Text(metric.displayTitle).font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
             }
-            Text("Ham kayıtlardır; farklı kaynakların örtüşen ölçümleri korunur. 0 kayıt, ölçüm bulunmadığı veya okuma izni verilmediği anlamına gelebilir.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("These are raw records; overlapping measurements from different sources are retained. Zero records may mean that there are no measurements or read permission was not granted.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
             Divider()
-            Picker("Dosya biçimi", selection: $model.format) {
+            Picker("File format", selection: $model.format) {
                 ForEach(ExportFormat.allCases) { format in Text(format.rawValue).tag(format) }
             }
             .pickerStyle(.segmented)
             .disabled(model.busy)
-            Text(model.format.detail).font(.caption).foregroundStyle(.secondary)
+            Text(model.format.detail).font(.caption).foregroundStyle(HBDesign.secondaryText)
             if model.format == .csv, export.records.contains(where: { $0.details?.points != nil }) {
-                Text("EKG, rota ve diğer seri verileri için JSON önerilir; bazı tablo uygulamaları uzun hücreleri kısaltabilir.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("JSON is recommended for ECG, routes and other series data. Some spreadsheet apps may truncate long cells.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
 
             Button { model.makeShareFile() } label: {
-                Label("Dosyayı paylaş", systemImage: "square.and.arrow.up")
+                Label("Share file", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.borderedProminent)
+            .tint(HBDesign.primaryAction)
             .disabled(!model.ready)
 
             Button(action: openIntegration) {
-                Label("API ile aktar", systemImage: "arrow.up.right")
+                Label("Transfer via API", systemImage: "arrow.up.right")
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.bordered)
             .disabled(!model.ready)
 
-            Text("Paylaşımı yalnızca güvendiğin ve verilerini işlemeyi kabul ettiğin sağlık hizmetlerine yap. Oluşturulan dosyada hassas kişisel bilgiler bulunur.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Share only with health services you trust and whose processing of your data you accept. The generated file contains sensitive personal information.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
         }
         .cardStyle()
     }
@@ -299,18 +404,20 @@ private struct MetricGroupView: View {
                         .foregroundStyle(brand)
                         .frame(width: 36, height: 36)
                         .background(brand.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    Text(group.rawValue).font(.subheadline.weight(.semibold))
+                    Text(group.displayTitle).font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Text("\(count)/\(metrics.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(verbatim: "\(count.formatted())/\(metrics.count.formatted())").font(.caption.monospacedDigit()).foregroundStyle(HBDesign.secondaryText)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold)).foregroundStyle(HBDesign.secondaryText)
                 }
                 .foregroundStyle(.primary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(group.rawValue), \(count) seçili")
+            .accessibilityLabel(Text(group.displayTitle))
+            .accessibilityValue(Text("\(count) data types selected"))
             if expanded {
-                Button(count == metrics.count ? "Grubu temizle" : "Grubun tümünü seç") {
+                Button(count == metrics.count ? String(localized: "Clear group") : String(localized: "Select entire group")) {
                     model.selectAll(in: group)
                 }
                 .font(.caption.weight(.medium))
@@ -321,7 +428,7 @@ private struct MetricGroupView: View {
                             if value { model.selected.insert(metric) }
                             else { model.selected.remove(metric) }
                         }
-                    )) { Text(metric.title).font(.subheadline) }
+                    )) { Text(metric.displayTitle).font(.subheadline) }
                 }
             }
         }
@@ -333,6 +440,7 @@ private struct IntegrationScreen: View {
     @ObservedObject var model: ExportViewModel
     let openExport: () -> Void
     @State private var confirmReset = false
+    @State private var showAdvanced = false
 
     var body: some View {
         ScrollView {
@@ -340,92 +448,107 @@ private struct IntegrationScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "arrow.up.right.circle.fill")
                         .font(.system(size: 34)).foregroundStyle(brand)
-                    Text("Hizmetine bağlan").font(.title2.bold())
-                    Text("JSON alan ve sağlık verilerini kabul etmeye yetkili bir HTTPS uç noktasıyla çalışır. Sağlık hizmetinin kendi API adresini ve gerekiyorsa Bearer anahtarını gir.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("AI connections")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.connections.title")
+                    Text("The secure ChatGPT connection is not ready yet. Existing manual transfer options are available in advanced settings.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
 
+                DisclosureGroup("Advanced connection options", isExpanded: $showAdvanced) {
+                VStack(alignment: .leading, spacing: HBDesign.spacing) {
                 CloudPreviewPanel()
                 #if DEBUG || HEALTHBRIDGE_INTERNAL_TESTFLIGHT
                 PrivateConsentPreview()
                 #endif
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Bağlantı bilgileri", icon: "link")
-                    Text("HTTPS uç noktası").font(.caption.weight(.semibold))
+                    sectionTitle("Connection details", icon: "link")
+                    Text("HTTPS endpoint").font(.caption.weight(.semibold))
                     TextField("https://example.com/api/health", text: $model.endpoint)
                         .textContentType(.URL)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .textFieldStyle(.roundedBorder)
-                    Text("Bearer anahtarı (isteğe bağlı)").font(.caption.weight(.semibold))
-                    SecureField("Erişim anahtarı", text: $model.token)
+                    Text("Bearer token (optional)").font(.caption.weight(.semibold))
+                    SecureField("Access token", text: $model.token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
                     if let url = try? EndpointValidator.url(from: model.endpoint), EndpointValidator.isPreviewHost(url) {
-                        Label("Bu test adresine gerçek kayıt gönderilemez.", systemImage: "exclamationmark.shield")
+                        Label("Real records cannot be sent to this test address.", systemImage: "exclamationmark.shield")
                             .font(.caption).foregroundStyle(.orange)
                     }
-                    Button("Bağlantıyı kaydet") { model.saveConnection() }
+                    Button("Save connection") { model.saveConnection() }
                         .buttonStyle(.bordered)
                         .disabled((try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
-                    Button("Bağlantıyı kaldır", role: .destructive) { confirmReset = true }
+                    Button("Remove connection", role: .destructive) { confirmReset = true }
                         .font(.caption)
-                    Text("Anahtar bu iPhone'un Keychain alanında saklanır. Kaydetme işlemi veri göndermez.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text("The token is stored in this iPhone’s Keychain. Saving does not send data.")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
                 .disabled(model.busy)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    sectionTitle("Gönderim", icon: "paperplane")
+                    sectionTitle("Send", icon: "paperplane")
                     if model.ready || (model.busy && model.export != nil) {
-                        Text("\(model.recordCount.formatted()) kayıt • JSON")
-                            .font(.title3.bold())
-                        if let url = try? EndpointValidator.url(from: model.endpoint) {
-                            Text("Hedef: \(url.absoluteString)")
-                                .font(.caption).textSelection(.enabled)
-                                .foregroundStyle(.secondary)
+                        HStack {
+                            Text("\(model.recordCount) records").font(.title3.bold())
+                            Text(verbatim: "JSON").font(.caption)
                         }
-                        Toggle("Bu hedefin bir sağlık/fitness hizmeti olduğunu ve seçilen sağlık verilerimi işlemesini onaylıyorum.", isOn: $model.consent)
+                        if let url = try? EndpointValidator.url(from: model.endpoint) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Destination").font(.caption.weight(.semibold))
+                                Text(verbatim: url.absoluteString)
+                                    .font(.caption).textSelection(.enabled)
+                                    .foregroundStyle(HBDesign.secondaryText)
+                            }
+                        }
+                        Toggle("I confirm that this destination is a health or fitness service and consent to its processing of my selected health data.", isOn: $model.consent)
                             .font(.subheadline)
                             .disabled(model.busy)
                         Button {
                             Task { await model.send() }
                         } label: {
-                            Label(model.busy ? "Gönderiliyor…" : "Onayla ve gönder", systemImage: "paperplane.fill")
+                            Label(model.busy ? String(localized: "Sending…") : String(localized: "Confirm and send"), systemImage: "paperplane.fill")
                                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(HBDesign.primaryAction)
                         .disabled(!model.ready || !model.consent || (try? EndpointValidator.healthUploadURL(from: model.endpoint)) == nil)
                         if model.busy { ProgressView() }
                     } else {
-                        Text("Henüz aktarılmaya hazır kayıt yok. Önce Aktarım ekranından verileri hazırla.")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Aktarım ekranına dön", action: openExport)
+                        Text("No data is ready to transfer. Open Select and export data from Home first.")
+                            .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                        Button("Return to Home", action: openExport)
                             .buttonStyle(.bordered)
                     }
                     if let status = model.apiStatus {
                         Label(status, systemImage: "checkmark.circle.fill")
                             .font(.subheadline).foregroundStyle(.green)
                     }
-                    Text("Manuel gönderim yalnızca bu düğmeye bastığında yapılır. Başarılı HTTP yanıtı, hedefin verileri doğru şekilde işlediğini tek başına garanti etmez.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Manual transfer occurs only when you press this button. A successful HTTP response alone does not guarantee that the destination processed the data correctly.")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
                 AutomaticSyncPanel(model: model, sync: model.autoSync)
+                }
+                }
+                .cardStyle()
             }
             .padding(18)
             .frame(maxWidth: 650)
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
-        .confirmationDialog("Bağlantı ayarları silinsin mi?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Bağlantıyı sil", role: .destructive) { model.clearConnection() }
-            Button("Vazgeç", role: .cancel) {}
+        .confirmationDialog("Remove connection settings?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Delete connection", role: .destructive) { model.clearConnection() }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -434,29 +557,34 @@ private struct IntegrationScreen: View {
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
     @State private var showPairingDemo = false
+    @AppStorage("healthbridge.appearance") private var appearance = "dark"
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
-                    Text("Gizlilik önce gelir.").font(.title2.bold())
-                    Text("HealthBridge Apple Sağlık'taki verileri değiştirmez, reklam veya analiz amaçlı kullanmaz; hesabı, takipçiyi ya da kendi sunucusunu gerektirmez.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Privacy first.")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hb.settings.title")
+                    Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("ChatGPT bağlantısı", icon: "link")
-                    Label("Henüz kullanıma açık değil", systemImage: "lock")
+                    sectionTitle("ChatGPT connection", icon: "link")
+                    Label("Not available yet", systemImage: "lock")
                         .font(.subheadline.weight(.semibold))
-                    Text("Güvenli cihaz eşleştirmesi ve özel sunucu doğrulaması tamamlanmadan bağlantı kurulamaz.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Planlanan salt okunur erişim: adım, kilo ve uyku özetleri. İzin en fazla 30 gün geçerli olacak ve iptal edilebilecek.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Davet kodlarını veya erişim anahtarlarını sohbet üzerinden paylaşma.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button("Örnek eşleştirme ekranı") { showPairingDemo = true }
+                    Text("Connection requires completed secure device pairing and private server verification.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                    Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                    Text("Do not share invitation codes or access tokens in chat.")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                    Button("Pairing example") { showPairingDemo = true }
                         .buttonStyle(.bordered)
                         .sheet(isPresented: $showPairingDemo) {
                             PairingDemoScreen()
@@ -465,23 +593,35 @@ private struct PrivacyScreen: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Veri ve izin yönetimi", icon: "checkmark.shield")
-                    Text("Okuma izinleri Apple Sağlık > profil > Uygulamalar bölümünden değiştirilebilir. HealthKit, reddedilen okuma izinlerini uygulamaya açıklamaz.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Button("Hazırlanan verileri ve özetleri bellekte temizle", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
+                    sectionTitle("Appearance", icon: "moon")
+                    Picker("Theme", selection: $appearance) {
+                        Text("Dark").tag("dark")
+                        Text("Light").tag("light")
+                        Text("System").tag("system")
+                    }
+                    .pickerStyle(.menu)
+                }
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Data and permissions", icon: "checkmark.shield")
+                    Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                    Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
                         .disabled(model.busy)
-                    Button("Geçici aktarım dosyalarını temizle", role: .destructive) { ExportService.clearTemporaryExports() }
+                    Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
                         .disabled(model.busy || model.sharedFile != nil)
                 }
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Gizlilik politikası", icon: "doc.text")
-                    Text("Seçilen ölçümler RAM'de işlenir. Dışa aktarma sırasında geçici, cihaz kilidiyle korunan dosya oluşturulur. Dosyayı paylaştığında, API gönderimini onayladığında veya otomatik aktarımı ayrı olarak etkinleştirdiğinde seçilen alıcıya veri aktarılır. Hedef hizmetin saklama ve silme politikaları ayrıdır.")
+                    sectionTitle("Privacy policy", icon: "doc.text")
+                    Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
                         .font(.subheadline)
-                    Text("API aracında HTTPS ve standart sistem güven doğrulaması kullanılır; yönlendirmeler reddedilir. Bağlantı URL'si cihaz ayarlarında, anahtar Keychain'de saklanır. Otomatik aktarımın hedefi, anahtarı ve veri türleri cihazın Keychain alanında saklanır. İzin Bağlantı ekranından kaldırılabilir. Sağlık kayıtları iCloud'a veya uygulamaya ait bir veritabanına yazılmaz.")
+                    Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
                         .font(.subheadline)
-                    Text("Sürüm 1.2 • HealthBridge").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
                 }
                 .cardStyle()
             }
@@ -493,17 +633,18 @@ private struct PrivacyScreen: View {
     }
 }
 
-private func sectionTitle(_ title: String, icon: String) -> some View {
+private func sectionTitle(_ title: LocalizedStringKey, icon: String) -> some View {
     Label(title, systemImage: icon)
         .font(.headline)
         .foregroundStyle(.primary)
+        .accessibilityAddTraits(.isHeader)
 }
 
 private extension View {
     func cardStyle() -> some View {
-        self.padding(16)
+        self.padding(HBDesign.spacing)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: HBDesign.cardRadius))
     }
 }
 
@@ -549,14 +690,14 @@ private struct PairingDemoScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sentetik örnek") {
-                    Text("Bu ekran yalnızca yerel test içindir. Gerçek davet kodu girme. Sunucuya istek gönderilmez.")
-                    Button("Örnek kodu oluştur") {
+                Section("Synthetic example") {
+                    Text("This screen is for local testing only. Do not enter a real invitation code. No server requests are made.")
+                    Button("Generate sample code") {
                         clearSession()
                         sampleCode = fixture
                     }
-                    Text(checked ? "Örnek kod doğrulandı" : (sampleCode.isEmpty ? "Örnek kod oluşturulmadı" : "Örnek kod hazır"))
-                    Button("Örnek kod biçimini doğrula") {
+                    Text(checked ? String(localized: "Sample code validated") : (sampleCode.isEmpty ? String(localized: "No sample code generated") : String(localized: "Sample code ready")))
+                    Button("Validate sample code format") {
                         checked = PrivatePairingClient.validSecret(sampleCode)
                         if checked {
                             resetConsent()
@@ -567,42 +708,42 @@ private struct PairingDemoScreen: View {
                     }
                     .disabled(sampleCode.isEmpty || checked)
                     if checked {
-                        Label("Örnek kod biçimi geçerli", systemImage: "checkmark.circle")
-                        Text("Bu sonuç cihazın eşleştirildiği anlamına gelmez.")
+                        Label("Sample code format is valid", systemImage: "checkmark.circle")
+                        Text("This does not mean that the device is paired.")
                     }
                 }
                 if checked, session.phase == .active, let expiry {
-                    Section("Örnek paylaşım izni") {
+                    Section("Sample sharing permission") {
                         Text(expiry, style: .timer)
-                        Button("Örnek oturumu iptal et", role: .destructive) { clearSession() }
+                        Button("Cancel sample session", role: .destructive) { clearSession() }
                         ForEach(PrivateReadMetric.allCases) { metric in
-                            Toggle(metric.title, isOn: Binding(
+                            Toggle(metric.displayTitle, isOn: Binding(
                                 get: { consent.metrics.contains(metric) },
                                 set: { enabled in
                                     consent.setMetric(metric, enabled: enabled)
                                     consentError = false
                                 }))
                         }
-                        Picker("Veri aralığı", selection: Binding(
+                        Picker("Lookback period", selection: Binding(
                             get: { consent.rangeDays },
                             set: { days in consent.setRangeDays(days); consentError = false })) {
                             ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                                Text("Son \(days) gün").tag(days)
+                                Text("\(days) days").tag(days)
                             }
                         }
-                        Picker("İzin süresi", selection: Binding(
+                        Picker("Permission duration", selection: Binding(
                             get: { consent.expiryDays },
                             set: { days in consent.setExpiryDays(days); consentError = false })) {
                             ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                                Text("\(days) gün").tag(days)
+                                Text("\(days) days").tag(days)
                             }
                         }
-                        Text("Salt okunur özet erişimi. Veri aralığı onay anında UTC olarak sabitlenir; otomatik yenilenmez.")
-                        Toggle("Örnek paylaşım kapsamını onaylıyorum", isOn: Binding(
+                        Text("Read-only summary access. The date range is fixed in UTC at confirmation and does not renew automatically.")
+                        Toggle("I approve the sample sharing scope", isOn: Binding(
                             get: { consent.accepted },
                             set: { value in consent.setAccepted(value); consentError = false }))
                             .disabled(!consent.hasValidScope || consent.confirmedRequest != nil)
-                        Button("Örnek onayı tamamla") {
+                        Button("Complete sample approval") {
                             let now = Date()
                             guard session.usableToken(now: now) != nil else { clearSession(); return }
                             do {
@@ -614,15 +755,15 @@ private struct PairingDemoScreen: View {
                         }
                         .disabled(!consent.canConfirm)
                         if let request = consent.confirmedRequest {
-                            Text("Yerel önizleme tamamlandı. Gerçek izin oluşturulmadı.")
-                            LabeledContent("Başlangıç (UTC)", value: request.from)
-                            LabeledContent("Bitiş (UTC)", value: request.to)
-                            LabeledContent("İzin bitişi (UTC)", value: request.expiresAt)
+                            Text("Local preview completed. No real permission was created.")
+                            LabeledContent("Start (UTC)", value: request.from)
+                            LabeledContent("End (UTC)", value: request.to)
+                            LabeledContent("Permission expires (UTC)", value: request.expiresAt)
                         }
                         if consentError {
-                            Text("Örnek izin doğrulanamadı.").foregroundStyle(.secondary)
+                            Text("Sample permission could not be validated.").foregroundStyle(HBDesign.secondaryText)
                         }
-                        Button("Örnek izni sıfırla", role: .destructive) { resetConsent() }
+                        Button("Reset sample permission", role: .destructive) { resetConsent() }
                     }
                 }
             }
@@ -640,10 +781,10 @@ private struct PairingDemoScreen: View {
                 clearSession()
             }
             .onDisappear { clearSession() }
-            .navigationTitle("Eşleştirme önizlemesi")
+            .navigationTitle("Pairing preview")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
         }
