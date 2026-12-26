@@ -236,8 +236,41 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal(result.summaries[0].value,60);
       assert.equal(result.summaries[1].status,'missing');
       assert.equal(result.summaries[1].value,null);
-      await consent.revokeAll(ma);
+      // Keep the same authenticated MCP connection open across consent changes.
+      // Authentication alone must never cache a read grant or retain the old scope.
+      await withClient(identity,async client=>{
+        const call=metrics=>client.callTool({name:'healthbridge_get_health_summary',arguments:{metrics,from,to}});
+        const denied=async metrics=>{
+          const response=await call(metrics);
+          assert.equal(response.isError,true);
+          assert.equal(response.structuredContent,undefined);
+          assert.deepEqual(response.content,[{type:'text',text:'No active consent for the requested metrics and range.'}]);
+        };
+        const initial=await call(['sleep']);
+        assert.notEqual(initial.isError,true);
+        assert.equal(initial.structuredContent.summaries[0].value,60);
+
+        // Expire only A's grant; the existing client must recheck it on each call.
+        await db.pool.query("UPDATE hb_mcp_read_grants SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[A.ownerId]);
+        await denied(['sleep']);
+        await denied(['steps']);
+
+        // A new explicit grant authorizes steps only, not the previously approved sleep scope.
+        await grant();
+        const restored=await call(['steps']);
+        assert.equal(restored.structuredContent.summaries[0].status,'ambiguous');
+        assert.equal(restored.structuredContent.summaries[0].value,null);
+        await denied(['sleep']);
+
+        await consent.revokeAll(ma);
+        await denied(['steps']);
+      });
       await assert.rejects(privateSummary.read(identity,['steps'],from,to));
+      // A's expiry/revocation must not affect B's independently granted summary.
+      await withClient(bIdentity,async client=>{
+        const response=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.equal(response.structuredContent.summaries[0].value,42);
+      });
       await grant();
     });
     const {PrivateDeviceEnrollment}=require('../dist/private-device-enrollment');
