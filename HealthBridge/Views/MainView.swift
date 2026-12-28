@@ -39,6 +39,7 @@ private let brand = HBDesign.brand
 @MainActor
 struct MainView: View {
     @ObservedObject var model: ExportViewModel
+    @Binding var appearance: String
     @State private var tab: Tab = .export
     @Environment(\.scenePhase) private var scenePhase
 
@@ -63,7 +64,7 @@ struct MainView: View {
             .tag(Tab.integration)
 
             NavigationStack {
-                PrivacyScreen(model: model)
+                PrivacyScreen(model: model, appearance: $appearance)
                     .navigationTitle("Settings")
                     .navigationBarTitleDisplayMode(.inline)
             }
@@ -557,7 +558,7 @@ private struct IntegrationScreen: View {
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
     @State private var showPairingDemo = false
-    @AppStorage("healthbridge.appearance") private var appearance = "dark"
+    @Binding var appearance: String
 
     var body: some View {
         ScrollView {
@@ -594,12 +595,14 @@ private struct PrivacyScreen: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Appearance", icon: "moon")
-                    Picker("Theme", selection: $appearance) {
-                        Text("Dark").tag("dark")
-                        Text("Light").tag("light")
-                        Text("System").tag("system")
-                    }
-                    .pickerStyle(.menu)
+                    Text("Theme")
+                        .font(.subheadline)
+                        .foregroundStyle(HBDesign.secondaryText)
+                    themeOption("Dark", value: "dark", icon: "moon.fill")
+                    Divider()
+                    themeOption("Light", value: "light", icon: "sun.max")
+                    Divider()
+                    themeOption("System", value: "system", icon: "circle.lefthalf.filled")
                 }
                 .cardStyle()
 
@@ -630,6 +633,35 @@ private struct PrivacyScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
+    }
+
+    // Keep appearance selection in the same SwiftUI tree and avoid presenting
+    // a native menu while the tab's preferred color scheme is being resolved.
+    private func themeOption(_ title: LocalizedStringKey, value: String, icon: String) -> some View {
+        let selected = appearance == value
+        return Button {
+            appearance = value
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundStyle(brand)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(brand)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("hb.settings.theme.\(value)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
