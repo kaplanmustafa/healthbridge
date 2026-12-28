@@ -891,6 +891,47 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: false), 3600)
     }
 
+    func testAutomaticSyncRetryUsesLatestAttemptOutcomeRatherThanOlderSuccess() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        // A previous successful transfer can have a later timestamp after the
+        // system clock moves backwards. The latest failed attempt still retries in one hour.
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: false, now: now),
+                       attempt.addingTimeInterval(3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: true, now: now),
+                       attempt.addingTimeInterval(6 * 3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: nil, succeeded: false, now: now), .distantPast)
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: now.addingTimeInterval(60),
+                                                        succeeded: true, now: now), .distantPast)
+    }
+
+    func testAutomaticSyncLegacyOutcomeDoesNotTreatFailedOrFutureAttemptAsSuccess() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        let success = now.addingTimeInterval(-300)
+        XCTAssertTrue(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: nil, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now))
+        let unsuccessfulStatuses: [AutomaticSyncDisplayStatus?] = [
+            .failed, .interrupted, .httpRejected(503), .partialRead, .noRecords, nil
+        ]
+        for status in unsuccessfulStatuses {
+            XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+                saved: nil, lastAttempt: attempt, lastSuccess: success, status: status, now: now))
+        }
+        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: nil, lastAttempt: attempt, lastSuccess: now.addingTimeInterval(60), status: .acceptedByServer, now: now))
+        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: nil, lastAttempt: attempt, lastSuccess: attempt.addingTimeInterval(-60), status: .acceptedByServer, now: now))
+        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: nil, lastAttempt: nil, lastSuccess: success, status: .acceptedByServer, now: now))
+        // Once migrated, a persisted failure wins over stale accepted timestamps.
+        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: false, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now))
+        // A transient device lock must not change a previously completed outcome.
+        XCTAssertTrue(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
+            saved: true, lastAttempt: attempt, lastSuccess: success, status: .deviceLocked, now: now))
+    }
+
     func testSummaryPeriodsUseLocalCalendarDaysThroughNow() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
