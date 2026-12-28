@@ -2,6 +2,12 @@
 
 HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtlarını yalnızca okur; CSV veya JSON dosyası olarak paylaşmaya ya da uyumlu HTTPS sağlık API'sine kullanıcı onayıyla göndermeye yarayan **iOS 17+** SwiftUI projesidir. "HealthBridge" şimdilik çalışma adıdır.
 
+## Kullanılabilir sürüm ve bağlantı durumu
+
+- Son doğrulanan dahili TestFlight yüklemesi: **1.5** ([yükleme kaydı](https://github.com/kaplanmustafa/healthbridge/actions/runs/51390686628)). `main` dalındaki 1.6, yeni bir TestFlight yüklemesi doğrulanana kadar geliştirme adayıdır.
+- Ana sayfadan yerel sağlık özeti ve manuel CSV/JSON aktarımı kullanılabilir. Bağlantılar sekmesinde kullanıcı tarafından onaylanan genel HTTPS API aktarımı ve ayrı sentetik bulut önizlemesi bulunur.
+- ChatGPT önizlemesi yalnızca yapay örnek döndürür; kişisel Apple Sağlık verilerine otomatik erişim henüz etkin değildir. Bu iki akış aynı değildir. Ayrıntılar: [sentetik önizleme](docs/CHATGPT-PLUGIN.md), [özel gerçek veri koşulları](docs/PRIVATE-HEALTH-READ.md).
+
 ## Özellikler
 
 - 192 veri türüne kadar (iOS sürümüne bağlı): aktivite, kalp/solunum, uyku, vücut, beslenme, hareketlilik, işitme, testler, çevre, ruh hali, kişisel bakım, üreme sağlığı ve belirtiler.
@@ -15,7 +21,8 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 - **1.3:** Ayrı bulut önizleme testi, sadece sabit sentetik örnek gönderimi ve bilinen önizleme hostuna gerçek kayıt aktarım engeli. [ChatGPT MCP önizlemesi](docs/CHATGPT-PLUGIN.md).
 - **1.2:** Cihaz üzerinde bugün/7/30 günlük sağlık özeti (10 seçilebilir metrik; HealthKit istatistikleri, uyku aralıklarının birleşimi, eksik kayıtların sıfır sayılmaması).
 - Yerel RAM işleme, geçici dosya koruması, kaynak adlarındaki CSV formül enjeksiyonu önlemi, takip/analitik/reklam olmaması.
-- Türkçe arayüz, açık/koyu modla uyumlu SwiftUI görünümü, özel uygulama simgesi.
+- Üç ana sekmeli SwiftUI arayüzü: **Ana sayfa**, **Bağlantılar**, **Ayarlar**. Varsayılan koyu tema; açık ve sistem seçenekleri.
+- 10 dil: Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Brezilya Portekizcesi, Arapça (sağdan sola), Japonca ve Basitleştirilmiş Çince. Desteklenmeyen dillerde İngilizceye dönülür.
 - Harici paket bağımlılığı yok. Apple SwiftUI, HealthKit, Foundation, Security ve UIKit kullanılır.
 
 ## 1. Xcode ile gerçek iPhone'a kurulum
@@ -27,20 +34,20 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 5. Bundle Identifier: `com.kaplanmustafa.healthbridge`. Kendi Developer takımında bu kimliği ve HealthKit capability'sini doğrula.
 6. HealthKit capability ve `HealthBridge.entitlements` zaten projede var. Signing & Capabilities ekranında görünmesini ve seçilen App ID üzerinde etkinleşmesini doğrula.
 7. iPhone'ı bağla, gerekiyorsa iPhone'da Developer Mode'u aç, Xcode hedef cihazı olarak iPhone'ı seç.
-8. Cmd+R ile çalıştır. Uygulamada 7 günlük aralık ve istediğin türleri seç, **Verileri hazırla** düğmesine bas, Apple Sağlık izin ekranından izin ver.
+8. Cmd+R ile çalıştır. **Ana sayfa → Verileri seç ve aktar** yoluyla 7 günlük aralık ve istediğin türleri seç, **Verileri hazırla** düğmesine bas ve Apple Sağlık izin ekranında yalnızca paylaşmak istediğin türlere izin ver.
 9. Önizlemeden CSV/JSON dosya paylaşımı veya API bağlantısına geç.
 
 Not: SwiftUI ekranlarını simulator'da inceleyebilirsin ancak kendi gerçek sağlık geçmişini ve HealthKit izin davranışını fiziksel iPhone'da test etmen gerekir. Gerçek verilerin bu projeye eklenmemiştir.
 
 ## 2. Windows kullanıyorsan / bulutta derleme
 
-Cloud kaynak kodu: https://github.com/kaplanmustafa/healthbridge. Depo sahibinin onayıyla public yapılandırılmıştır. Gerçek sağlık verisi veya Apple anahtarı commit etme. `.github/workflows/ios-ci.yml` macOS runner üzerinde imzasız iOS Simulator build ve XCTest çalıştırır. İki bulut derlemesi başarılıdır; son çalıştırmada Xcode 26.6 ile 7/7 XCTest başarılı olmuştur: [CI sonucu](https://github.com/kaplanmustafa/healthbridge/actions/runs/45880654306). CI simulator testleri gerçek cihaz HealthKit testlerinin yerine geçmez.
+Cloud kaynak kodu: https://github.com/kaplanmustafa/healthbridge. Depo sahibinin onayıyla public yapılandırılmıştır. Gerçek sağlık verisi veya Apple anahtarı commit etme. `.github/workflows/ios-ci.yml` macOS runner üzerinde imzasız iOS Simulator build, XCTest ve sentetik arayüz kontrollerini çalıştırır. Güncel durum: [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/workflows/ios-ci.yml). CI simulator testleri gerçek cihaz HealthKit testlerinin yerine geçmez.
 
-iPhone'a uzaktan kurulum için ayrı bir imzalı build/Archive ve TestFlight dağıtımı gereklidir. [Mac olmadan TestFlight akışı](docs/CLOUD-TESTFLIGHT.md) hazırlanmıştır. Bir Apple Developer hesabın olduğu için kendi App ID, Team, dağıtım sertifikası ve provisioning profile ile ilerleyebilirsin. Internal TestFlight workflow ve yalnızca main dalına izin veren GitHub environment hazırlanmıştır. 1.0 (3) imzalı olarak yüklenmiş ve özel Internal TestFlight grubunda kurulmuştur.
+iPhone'a uzaktan kurulum için ayrı bir imzalı build/Archive ve TestFlight dağıtımı gereklidir. [Mac olmadan TestFlight akışı](docs/CLOUD-TESTFLIGHT.md) hazırlanmıştır. Bir Apple Developer hesabın olduğu için kendi App ID, Team, dağıtım sertifikası ve provisioning profile ile ilerleyebilirsin. Internal TestFlight workflow ve yalnızca main dalına izin veren GitHub environment hazırlanmıştır. İmzalı yüklemenin güncel durumu için [Internal TestFlight çalıştırmaları](https://github.com/kaplanmustafa/healthbridge/actions/workflows/testflight.yml) bağlantısını kullan.
 
 ## 3. Kullanım
 
-1. Aktarım ekranından tarih ve metrikleri seç.
+1. **Ana sayfa → Verileri seç ve aktar** yoluyla manuel aktarım ekranını aç, tarih ve metrikleri seç.
 2. **Verileri hazırla** ile sistem izin isteğini ve HealthKit sorgularını başlat.
 3. Sonuçta kayıt sayısını ve seçimleri doğrula.
 4. Dosya aktarımında JSON veya CSV seç ve Paylaş'a bas. iOS, dosya biçimini kabul eden uygulamaları ve Dosyalar seçeneğini gösterebilir. Dosyanın kabul edilebilmesi, alıcının dosya içeriğini doğru olarak içe aktaracağı anlamına gelmez.
@@ -72,13 +79,13 @@ Klinik FHIR belgeleri, reçeteler, ilaç listeleri/doz olayları, aktivite halka
 
 ### Otomatik aktarım (1.2)
 
-Bağlantı ekranından geçerli HTTPS hedefini ve Bearer anahtarını gir; Aktarım sekmesindeki türleri seç. Otomatik aktarımı ayrı olarak açıkça onaylayıp etkinleştir. İlk deneme hemen yapılır. Onaylanan hedef, anahtar ve tür listesi cihazla sınırlı Keychain öğesinde saklanır. Manuel metrik seçimi otomatik kapsamı genişletmez; hedef veya anahtar değişirse izin kapanır. Bağlantı ekranından istediğin zaman durdurabilirsin.
+**Bağlantılar** sekmesinden geçerli HTTPS hedefini ve Bearer anahtarını gir; **Ana sayfa → Verileri seç ve aktar** ekranından türleri seç. Otomatik aktarımı ayrı olarak açıkça onaylayıp etkinleştir. İlk deneme hemen yapılır. Onaylanan hedef, anahtar ve tür listesi cihazla sınırlı Keychain öğesinde saklanır. Manuel metrik seçimi otomatik kapsamı genişletmez; hedef veya anahtar değişirse izin kapanır. Bağlantı ekranından istediğin zaman durdurabilirsin.
 
 Son 48 saat tekrar gönderilir; alıcı UUID ile idempotent işlemelidir. Başarılı denemeden 6 saat, başarısız denemeden 1 saat sonra yeni görev istenir; iOS çalışma zamanını garanti etmez. Uygulama açılışı ve Şimdi senkronize et düğmesi ek tetikleyicilerdir. Cihaz kilitli, arka plan yenileme kapalı veya uygulama zorla kapatılmışsa aktarım gecikebilir. Boş/okuma hatalı paket gönderilmez; bazı izin reddi durumları HealthKit tarafından boş kayıt olarak gösterilir. 48 saatten eski boşlukları manuel aktar. HealthKit'ten silinen kayıtlar hedefte otomatik silinmez. HTTP 2xx, sunucunun kayıtları kalıcı olarak işlediğini garanti etmez.
 
 ### Sağlık özeti (1.2)
 
-Özet sekmesinde metrikleri ve dönemi seçip hesapla. Sağlık izinleri yalnızca seçilen özet türleri için istenir. Bugün, son 7 ve son 30 yerel takvim günü (şu ana kadar) desteklenir. Toplam/ortalama/son değerler HealthKit istatistik sorgularından alınır; uyku için uyku olarak etiketlenen örtüşen aralıklar birleştirilir ve dönem sınırlarında kırpılır. Apple Sağlık kaynak önceliğiyle birebir sonuç garantisi yoktur. İzin veya veri bulunmadığında sıfır uydurulmaz. Özetler RAM'de kalır; henüz otomatik olarak API'ye gönderilmez.
+**Ana sayfa → Sağlık özetini görüntüle** yoluyla metrikleri ve dönemi seçip hesapla. Sağlık izinleri yalnızca seçilen özet türleri için istenir. Bugün, son 7 ve son 30 yerel takvim günü (şu ana kadar) desteklenir. Toplam/ortalama/son değerler HealthKit istatistik sorgularından alınır; uyku için uyku olarak etiketlenen örtüşen aralıklar birleştirilir ve dönem sınırlarında kırpılır. Apple Sağlık kaynak önceliğiyle birebir sonuç garantisi yoktur. İzin veya veri bulunmadığında sıfır uydurulmaz. Özetler RAM'de kalır; henüz otomatik olarak API'ye gönderilmez.
 
 ## 5. Gizlilik ve App Store
 
