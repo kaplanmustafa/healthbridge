@@ -562,7 +562,9 @@ private struct PrivacyScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            // Defer off-screen cards so initial navigation does not lay out the
+            // entire privacy policy, theme controls and actions at once.
+            LazyVStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
                         .accessibilityHidden(true)
