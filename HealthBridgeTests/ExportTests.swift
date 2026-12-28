@@ -740,6 +740,87 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(ExportService.safeSpreadsheetText("  +1"), "'  +1")
     }
 
+    @MainActor
+    private final class PreviewReaderStub: ExportPreviewReading {
+        let result: HealthExport
+        var onRequest: (() -> Void)?
+        var onRead: (() -> Void)?
+        private(set) var readCount = 0
+
+        init(result: HealthExport) { self.result = result }
+
+        func requestReadAccess(to metrics: Set<HealthMetric>) async throws {
+            onRequest?()
+        }
+
+        func read(metrics: Set<HealthMetric>, start: Date, endExclusive: Date,
+                  progress: @escaping @MainActor (Int, Int) -> Void) async throws -> HealthExport {
+            readCount += 1
+            onRead?()
+            progress(1, 1)
+            return result
+        }
+    }
+
+    @MainActor
+    func testPreviewDiscardsStaleReadEvenWhenSelectionReturnsToOriginal() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        // Do not instantiate a configured automatic transfer or load credentials.
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        reader.onRead = { [weak model] in
+            model?.selected = [.sleep]
+            model?.selected = [.steps]
+        }
+
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 1)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertEqual(model.progress, 0)
+        XCTAssertFalse(model.busy)
+
+        reader.onRead = nil
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 2)
+        XCTAssertEqual(model.export, reader.result)
+        XCTAssertTrue(model.ready)
+        XCTAssertEqual(model.progress, 1)
+        #endif
+    }
+
+    @MainActor
+    func testPreviewDoesNotStartReadAfterDateChangesDuringPermissionRequest() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        reader.onRequest = { [weak model] in
+            guard let model else { return }
+            model.startDate = model.startDate.addingTimeInterval(-86400)
+        }
+
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 0)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertFalse(model.busy)
+        #endif
+    }
+
     func testEndpointsMustBeHTTPSWithoutEmbeddedCredentialsOrQueries() {
         XCTAssertNoThrow(try EndpointValidator.url(from: "https://example.org/health"))
         for address in ["http://example.org/health", "ftp://example.org", "https://", "https://a:b@example.org", "https://example.org/path?secret=1", "https://example.org/path#part"] {

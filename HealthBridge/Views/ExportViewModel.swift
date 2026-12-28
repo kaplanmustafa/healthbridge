@@ -1,6 +1,16 @@
 import Foundation
 import SwiftUI
 
+// Keep the local preview reader injectable for deterministic, synthetic-only tests.
+@MainActor
+protocol ExportPreviewReading {
+    func requestReadAccess(to metrics: Set<HealthMetric>) async throws
+    func read(metrics: Set<HealthMetric>, start: Date, endExclusive: Date,
+              progress: @escaping @MainActor (Int, Int) -> Void) async throws -> HealthExport
+}
+
+extension HealthKitService: ExportPreviewReading {}
+
 @MainActor
 final class ExportViewModel: ObservableObject {
     let autoSync = AutomaticSync()
@@ -14,7 +24,7 @@ final class ExportViewModel: ObservableObject {
     @Published private(set) var progress: Double = 0
     @Published var alert: String?
     @Published var sharedFile: SharedFile?
-    @Published var endpoint: String = UserDefaults.standard.string(forKey: "healthbridge.endpoint") ?? "" {
+    @Published var endpoint: String {
         didSet {
             if oldValue != endpoint {
                 stopAutoSyncIfEnabled()
@@ -38,10 +48,14 @@ final class ExportViewModel: ObservableObject {
     @Published private(set) var apiStatus: String?
     @Published private(set) var permissionRequested = false
 
-    private let service = HealthKitService()
+    private let service: any ExportPreviewReading
     private let api = APIClient()
+    private var previewRevision = UUID()
 
-    init() {
+    init(service: any ExportPreviewReading = HealthKitService(),
+         endpoint: String = UserDefaults.standard.string(forKey: "healthbridge.endpoint") ?? "") {
+        self.service = service
+        self.endpoint = endpoint
         do { token = try TokenVault.load(endpoint: endpoint) } catch { alert = error.localizedDescription }
     }
 
@@ -65,9 +79,12 @@ final class ExportViewModel: ObservableObject {
     }
 
     func invalidatePreview() {
+        // Even changing a selection and then changing it back invalidates in-flight work.
+        previewRevision = UUID()
         export = nil
         consent = false
         apiStatus = nil
+        progress = 0
     }
 
     func prepare() async {
@@ -75,7 +92,7 @@ final class ExportViewModel: ObservableObject {
         busy = true
         defer { busy = false }
         invalidatePreview()
-        progress = 0
+        let revision = previewRevision
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: startDate)
         guard let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: endDate)),
@@ -83,13 +100,21 @@ final class ExportViewModel: ObservableObject {
         let metrics = selected
         do {
             try await service.requestReadAccess(to: metrics)
+            try Task.checkCancellation()
+            guard previewRevision == revision else { return }
             permissionRequested = true
             let result = try await service.read(metrics: metrics, start: start, endExclusive: end) { [weak self] done, total in
-                self?.progress = Double(done) / Double(total)
+                guard let self, self.previewRevision == revision, total > 0 else { return }
+                self.progress = Double(done) / Double(total)
             }
+            try Task.checkCancellation()
+            guard previewRevision == revision else { return }
             export = result
             if result.records.isEmpty { alert = HealthBridgeError.noRecords.localizedDescription }
+        } catch is CancellationError {
+            // Cancelled preparation must not publish an export or display a stale error.
         } catch {
+            guard previewRevision == revision else { return }
             alert = error.localizedDescription
         }
     }
