@@ -444,6 +444,59 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal((await enrollment.status(my)).pendingPairingExpiresAt,null);
       assert.equal((await consent.status(mx)).activeGrantCount,0);
       await assert.rejects(actions.beginPairing(audience,xid,xs));
+
+      // Connect the signed-device pairing with the actual summary tool, using
+      // only fresh synthetic owners and an in-memory authenticated MCP transport.
+      // The VerifiedIdentity is a fixture, not a live OAuth authentication.
+      const linkedIdentity={...identity,subject:'synthetic-signed-device-X'};
+      const pending=success[0].value;
+      const xUpload=await issue(X,'upload',example.selectedMetrics);
+      const yUpload=await issue(Y,'upload',example.selectedMetrics);
+      const xFixture=clone(),yFixture=clone();
+      xFixture.records[0].value=17;
+      yFixture.records[0].value=89;
+      await req('POST','/v1/health/sync',xUpload.token,xFixture,201);
+      await req('POST','/v1/health/sync',yUpload.token,yFixture,201);
+      const {createPrivateSummaryMcpServer}=require('../dist/private-summary-mcp');
+      const {InMemoryTransport}=require('@modelcontextprotocol/sdk/inMemory.js');
+      const {Client:McpClient}=require('@modelcontextprotocol/sdk/client/index.js');
+      const server=createPrivateSummaryMcpServer(privateSummary,{
+        identity:linkedIdentity,challenge:'Bearer resource_metadata="https://example.test/metadata"'
+      });
+      const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+      const client=new McpClient({name:'synthetic-signed-device-test',version:'1.0.0'});
+      try{
+        await server.connect(serverTransport);
+        await client.connect(clientTransport);
+        const call=metrics=>client.callTool({name:'healthbridge_get_health_summary',arguments:{metrics,from,to}});
+        const denied=async metrics=>{
+          const result=await call(metrics);
+          assert.equal(result.isError,true);
+          assert.equal(result.structuredContent,undefined);
+          assert.deepEqual(result.content,[{type:'text',text:'No active consent for the requested metrics and range.'}]);
+        };
+        await denied(['steps']); // A signed device action alone never grants reads.
+        const claimed=await consent.claimPairing(linkedIdentity,pending.code);
+        assert.equal(claimed.id,pending.id);
+        await denied(['steps']); // A verified claimant still needs explicit owner approval.
+        await assert.rejects(consent.claimPairing({...linkedIdentity,subject:'second-claimant'},pending.code),
+          err=>err.getStatus()===403);
+        await assert.rejects(consent.confirmPairing(my,pending.id,claimed.proof,approval),err=>err.getStatus()===403);
+        await denied(['steps']);
+        assert.deepEqual(await consent.confirmPairing(mx,pending.id,claimed.proof,approval),{granted:true});
+        const result=await call(['steps']);
+        assert.notEqual(result.isError,true);
+        assert.equal(result.structuredContent.summaries[0].value,17); // Not Y's 89.
+        assert.equal(result.structuredContent.summaries[0].status,'recorded');
+        assert.ok(!JSON.stringify(result).includes(example.records[0].id));
+        await denied(['sleep']); // The same connection cannot broaden the approved scope.
+        await consent.revokeAll(mx);
+        await denied(['steps']);
+      }finally{
+        await client.close();
+        await server.close();
+      }
+      assert.equal((await consent.status(mx)).activeGrantCount,0);
       const expired=await actions.challenge(audience,xid);
       await db.pool.query("UPDATE hb_device_action_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[X.ownerId]);
       await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(expired))));
