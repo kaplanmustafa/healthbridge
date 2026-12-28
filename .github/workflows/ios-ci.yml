@@ -3,10 +3,17 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Only exclude changes with no native build, fixture or test input.
+    # Mixed PRs, workflow/config changes and any unknown paths still run CI.
+    paths-ignore:
+      - 'backend/test/**'
+      - 'docs/*.md'
+      - 'docs/**/*.md'
+      - 'README.md'
   workflow_dispatch:
 permissions:
   contents: read
-# Each pull request commit is tested once; every merged main commit is tested again.
+# Relevant pull request commits are tested; every merged main commit is tested again.
 # Cancel only superseded PR runs; never cancel main release-provenance checks.
 concurrency:
   group: ios-ci-${{ github.event.pull_request.number || github.ref }}
