@@ -3,10 +3,17 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Only exclude changes with no native build, fixture or test input.
+    # Mixed PRs, workflow/config changes and any unknown paths still run CI.
+    paths-ignore:
+      - 'backend/test/**'
+      - 'docs/*.md'
+      - 'docs/**/*.md'
+      - 'README.md'
   workflow_dispatch:
 permissions:
   contents: read
-# Each pull request commit is tested once; every merged main commit is tested again.
+# Relevant pull request commits are tested; every merged main commit is tested again.
 # Cancel only superseded PR runs; never cancel main release-provenance checks.
 concurrency:
   group: ios-ci-${{ github.event.pull_request.number || github.ref }}
@@ -42,13 +49,12 @@ jobs:
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
 
   navigation-ui:
-    # The macOS 26 ARM64 pool repeatedly cancelled before any steps ran.
-    # Use the standard/free macOS 15 ARM64 image with its installed Xcode 26.3
-    # and iOS 26.2 simulator. Keep every navigation assertion and artifact.
-    runs-on: macos-15
+    # ARM64 navigation jobs have repeatedly been cancelled before starting.
+    # Try the same standard Intel image that successfully runs the unit simulator
+    # and unsigned Release build. Use its selected Xcode, verified below.
+    # Keep the erase/boot, navigation assertions and result artifacts unchanged.
+    runs-on: macos-26-intel
     timeout-minutes: 50
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: Verify navigation Xcode and runtime
