@@ -49,11 +49,11 @@ jobs:
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
 
   navigation-ui:
-    # Standard macOS 15 ARM64 + Xcode 26.3 successfully ran the identical
-    # navigation suite in 7–10 minutes, while Intel attempts have suffered
-    # slow simulator migration, AX initialization failures and timeouts.
+    # Keep the previously successful Xcode 26.3 / iOS 26.2 toolchain,
+    # but use standard macOS 15 Intel: ARM was cancelled before startup,
+    # and macOS 26 Intel with Xcode 26.6 repeatedly failed AX initialization.
     # Preserve simulator isolation, test assertions and result artifacts.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ID="$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          ID="$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin)["devices"]; devices=d.get("com.apple.CoreSimulator.SimRuntime.iOS-26-2", []); print(next(x["udid"] for x in devices if x["name"].startswith("iPhone")))')"
           echo "id=$ID" >> "$GITHUB_OUTPUT"
       - name: Run synthetic-only UI navigation smoke tests
         shell: bash
