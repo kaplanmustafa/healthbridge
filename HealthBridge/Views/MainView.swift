@@ -561,10 +561,11 @@ private struct PrivacyScreen: View {
     @Binding var appearance: String
 
     var body: some View {
-        ScrollView {
-            // Defer off-screen cards so initial navigation does not lay out the
-            // entire privacy policy, theme controls and actions at once.
-            LazyVStack(alignment: .leading, spacing: 20) {
+        // Use native, individually laid-out form rows rather than a nested
+        // custom scroll/card hierarchy. Each control has its own accessibility
+        // element, including in right-to-left locales and large text sizes.
+        Form {
+            Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
                         .accessibilityHidden(true)
@@ -572,69 +573,63 @@ private struct PrivacyScreen: View {
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("hb.settings.title")
-                    Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
                 }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("ChatGPT connection", icon: "link")
-                    Label("Not available yet", systemImage: "lock")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Connection requires completed secure device pairing and private server verification.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
-                    Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                    Text("Do not share invitation codes or access tokens in chat.")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                    Button("Pairing example") { showPairingDemo = true }
-                        .buttonStyle(.bordered)
-                        .sheet(isPresented: $showPairingDemo) {
-                            PairingDemoScreen()
-                        }
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Appearance", icon: "moon")
-                    Text("Theme")
-                        .font(.subheadline)
-                        .foregroundStyle(HBDesign.secondaryText)
-                    themeOption("Dark", value: "dark", icon: "moon.fill")
-                    Divider()
-                    themeOption("Light", value: "light", icon: "sun.max")
-                    Divider()
-                    themeOption("System", value: "system", icon: "circle.lefthalf.filled")
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Data and permissions", icon: "checkmark.shield")
-                    Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
-                    Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
-                        .disabled(model.busy)
-                    Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
-                        .disabled(model.busy || model.sharedFile != nil)
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Privacy policy", icon: "doc.text")
-                    Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
-                        .font(.subheadline)
-                    Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
-                        .font(.subheadline)
-                    Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                }
-                .cardStyle()
+                Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
             }
-            .padding(18)
-            .frame(maxWidth: 650)
-            .frame(maxWidth: .infinity)
+
+            Section {
+                Label("Not available yet", systemImage: "lock")
+                    .font(.subheadline.weight(.semibold))
+                Text("Connection requires completed secure device pairing and private server verification.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Text("Do not share invitation codes or access tokens in chat.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Button("Pairing example") { showPairingDemo = true }
+                    .buttonStyle(.bordered)
+            } header: {
+                sectionTitle("ChatGPT connection", icon: "link")
+            }
+
+            Section {
+                Text("Theme")
+                    .font(.subheadline)
+                    .foregroundStyle(HBDesign.secondaryText)
+                themeOption("Dark", value: "dark", icon: "moon.fill")
+                themeOption("Light", value: "light", icon: "sun.max")
+                themeOption("System", value: "system", icon: "circle.lefthalf.filled")
+            } header: {
+                sectionTitle("Appearance", icon: "moon")
+            }
+
+            Section {
+                Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
+                    .disabled(model.busy)
+                Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
+                    .disabled(model.busy || model.sharedFile != nil)
+            } header: {
+                sectionTitle("Data and permissions", icon: "checkmark.shield")
+            }
+
+            Section {
+                Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
+                    .font(.subheadline)
+                Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
+                    .font(.subheadline)
+                Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+            } header: {
+                sectionTitle("Privacy policy", icon: "doc.text")
+            }
         }
-        .background(Color(.systemGroupedBackground))
+        // Present from the stable screen instead of an off-screen/lazy row.
+        .sheet(isPresented: $showPairingDemo) {
+            PairingDemoScreen()
+        }
     }
 
     // Keep appearance selection in the same SwiftUI tree and avoid presenting
