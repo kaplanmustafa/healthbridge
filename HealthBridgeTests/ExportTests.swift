@@ -905,31 +905,47 @@ final class ExportTests: XCTestCase {
                                                         succeeded: true, now: now), .distantPast)
     }
 
-    func testAutomaticSyncLegacyOutcomeDoesNotTreatFailedOrFutureAttemptAsSuccess() {
+    func testAutomaticSyncAttemptSnapshotMigrationAndConflictHandling() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let attempt = now.addingTimeInterval(-600)
         let success = now.addingTimeInterval(-300)
-        XCTAssertTrue(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: nil, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now))
+        let migrated = AutomaticSyncAttempt.restore(
+            saved: nil, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now)
+        XCTAssertEqual(migrated, AutomaticSyncAttempt(startedAt: attempt, succeeded: true))
         let unsuccessfulStatuses: [AutomaticSyncDisplayStatus?] = [
             .failed, .interrupted, .httpRejected(503), .partialRead, .noRecords, nil
         ]
         for status in unsuccessfulStatuses {
-            XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-                saved: nil, lastAttempt: attempt, lastSuccess: success, status: status, now: now))
+            XCTAssertEqual(AutomaticSyncAttempt.restore(
+                saved: nil, lastAttempt: attempt, lastSuccess: success, status: status, now: now),
+                           AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
         }
-        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: nil, lastAttempt: attempt, lastSuccess: now.addingTimeInterval(60), status: .acceptedByServer, now: now))
-        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: nil, lastAttempt: attempt, lastSuccess: attempt.addingTimeInterval(-60), status: .acceptedByServer, now: now))
-        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: nil, lastAttempt: nil, lastSuccess: success, status: .acceptedByServer, now: now))
-        // Once migrated, a persisted failure wins over stale accepted timestamps.
-        XCTAssertFalse(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: false, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now))
-        // A transient device lock must not change a previously completed outcome.
-        XCTAssertTrue(AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-            saved: true, lastAttempt: attempt, lastSuccess: success, status: .deviceLocked, now: now))
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: now.addingTimeInterval(60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: attempt.addingTimeInterval(-60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertNil(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: nil,
+            lastSuccess: success, status: .acceptedByServer, now: now))
+
+        // A stored timestamp/outcome pair is authoritative even if the two
+        // old diagnostic dates were interrupted or the clock moved backwards.
+        let latest = AutomaticSyncAttempt(startedAt: attempt.addingTimeInterval(30), succeeded: false)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(latest.persisted), latest)
+        let encoded = try PropertyListSerialization.data(fromPropertyList: latest.persisted,
+            format: .binary, options: 0)
+        let decoded = try PropertyListSerialization.propertyList(from: encoded, options: [], format: nil)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(decoded), latest)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: latest.persisted,
+            lastAttempt: now, lastSuccess: success, status: .acceptedByServer, now: now), latest)
+        let accepted = AutomaticSyncAttempt(startedAt: attempt, succeeded: true)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: accepted.persisted,
+            lastAttempt: nil, lastSuccess: nil, status: .deviceLocked, now: now), accepted)
+
+        // Incomplete/corrupt snapshot is never interpreted as a new success.
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: ["startedAt": attempt],
+            lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now),
+                       AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        XCTAssertNil(AutomaticSyncAttempt.decode(["startedAt": "not a date", "succeeded": true]))
     }
 
     func testSummaryPeriodsUseLocalCalendarDaysThroughNow() throws {

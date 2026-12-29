@@ -63,24 +63,7 @@ struct SummaryScreen: View {
                         Text(SummaryDisplayFormatter.interval(range, locale: locale))
                             .font(.caption).foregroundStyle(HBDesign.secondaryText)
                         ForEach(model.entries) { entry in
-                            HStack(alignment: .firstTextBaseline) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(entry.definition.title).font(.subheadline.weight(.medium))
-                                    if entry.readFailed {
-                                        Text("Could not read").font(.caption).foregroundStyle(.orange)
-                                    } else if entry.value == nil {
-                                        Text("Records or read permission may be unavailable").font(.caption).foregroundStyle(HBDesign.secondaryText)
-                                    }
-                                }
-                                Spacer()
-                                if let value = entry.value {
-                                    Text(SummaryDisplayFormatter.value(value, unit: entry.unit, locale: locale))
-                                        .font(.headline.monospacedDigit())
-                                        .multilineTextAlignment(.trailing)
-                                } else {
-                                    Text("—").foregroundStyle(HBDesign.secondaryText)
-                                }
-                            }
+                            SummaryResultRow(entry: entry, locale: locale)
                             if entry.id != model.entries.last?.id { Divider() }
                         }
                         Text("Totals such as steps and energy come from HealthKit statistics. Sleep is the union of overlapping intervals marked as asleep. Results may differ from Apple Health because of source priority and period boundaries. Missing measurements are not treated as zero.")
@@ -180,6 +163,67 @@ struct SummaryScreen: View {
         shareFailed = false
     }
 
+}
+
+/// Display only: preserve the complete metric name, read status and formatted
+/// value when a translation or larger text size cannot fit on one line.
+@MainActor
+private struct SummaryResultRow: View {
+    let entry: SummaryEntry
+    let locale: Locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        description.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        valueLabel.fixedSize(horizontal: true, vertical: false)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    stacked
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            description
+            valueLabel
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var description: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(entry.definition.title).font(.subheadline.weight(.medium))
+            if entry.readFailed {
+                Text("Could not read").font(.caption).foregroundStyle(.orange)
+            } else if entry.value == nil {
+                Text("Records or read permission may be unavailable")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var valueLabel: some View {
+        if let value = entry.value {
+            Text(SummaryDisplayFormatter.value(value, unit: entry.unit, locale: locale))
+                .font(.headline.monospacedDigit())
+        } else {
+            Text("—")
+                .foregroundStyle(HBDesign.secondaryText)
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 private struct LocalSummaryShareItem: Identifiable {

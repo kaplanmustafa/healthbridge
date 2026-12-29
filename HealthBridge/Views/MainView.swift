@@ -34,41 +34,69 @@ enum HBDesign {
     static let spacing: CGFloat = 16
     static let cardRadius: CGFloat = 20
 }
+/// Display-only filtering. Search terms never mutate export selections or permissions.
+enum MetricSearch {
+    static func matches(_ query: String, title: String, locale: Locale = .current) -> Bool {
+        query.split(whereSeparator: { $0.isWhitespace }).allSatisfy { term in
+            title.range(of: String(term), options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                        locale: locale) != nil
+        }
+    }
+}
+
 private let brand = HBDesign.brand
 
 @MainActor
 struct MainView: View {
     @ObservedObject var model: ExportViewModel
+    @Binding var appearance: String
     @State private var tab: Tab = .export
+    @State private var path: [HomeRoute] = []
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab { case export, integration, settings }
+    enum Tab {
+        case export, integration, settings
 
+        var title: LocalizedStringKey {
+            switch self {
+            case .export: "HealthBridge"
+            case .integration: "Connections"
+            case .settings: "Settings"
+            }
+        }
+    }
+
+    // Keep a single navigation host across root tab transitions. On iOS 26
+    // the tab selection could update while the previous tab's navigation
+    // controller remained visible and XCTest never observed idle. Only Home
+    // has push destinations; tab switches return to the shared root.
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack {
-                HomeScreen(model: model, openIntegration: { tab = .integration })
-                    .navigationTitle("HealthBridge")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Home", systemImage: "house") }
-            .tag(Tab.export)
+        NavigationStack(path: $path) {
+            TabView(selection: $tab) {
+                HomeScreen(model: model, openIntegration: openIntegration)
+                    .tabItem { Label("Home", systemImage: "house") }
+                    .tag(Tab.export)
 
-            NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
-                    .navigationTitle("Connections")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Connections", systemImage: "link") }
-            .tag(Tab.integration)
+                    .tabItem { Label("Connections", systemImage: "link") }
+                    .tag(Tab.integration)
 
-            NavigationStack {
-                PrivacyScreen(model: model)
-                    .navigationTitle("Settings")
-                    .navigationBarTitleDisplayMode(.inline)
+                PrivacyScreen(model: model, appearance: $appearance)
+                    .tabItem { Label("Settings", systemImage: "gearshape") }
+                    .tag(Tab.settings)
             }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(Tab.settings)
+            .navigationTitle(tab.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: HomeRoute.self) { route in
+                switch route {
+                case .manualExport:
+                    ExportScreen(model: model, openIntegration: openIntegration)
+                        .navigationTitle("Manual export")
+                case .summary:
+                    SummaryScreen(model: model.summary)
+                        .navigationTitle("Health summary")
+                }
+            }
         }
         .tint(brand)
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -105,6 +133,15 @@ struct MainView: View {
             }
         }
     }
+
+    private func openIntegration() {
+        path.removeAll()
+        tab = .integration
+    }
+}
+
+private enum HomeRoute: Hashable {
+    case manualExport, summary
 }
 
 private struct ShareSheet: UIViewControllerRepresentable {
@@ -151,18 +188,12 @@ private struct HomeScreen: View {
                 .cardStyle()
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Health data", icon: "heart")
-                    NavigationLink {
-                        ExportScreen(model: model, openIntegration: openIntegration)
-                            .navigationTitle("Manual export")
-                    } label: {
+                    NavigationLink(value: HomeRoute.manualExport) {
                         Label("Select and export data", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityIdentifier("hb.home.manualExport")
                     Divider()
-                    NavigationLink {
-                        SummaryScreen(model: model.summary)
-                            .navigationTitle("Health summary")
-                    } label: {
+                    NavigationLink(value: HomeRoute.summary) {
                         Label("View health summary", systemImage: "chart.bar.xaxis")
                     }
                     .accessibilityIdentifier("hb.home.summary")
@@ -183,7 +214,14 @@ private struct ExportScreen: View {
     @ObservedObject var model: ExportViewModel
     let openIntegration: () -> Void
     @State private var showEmptyMetrics = false
+    @State private var metricQuery = ""
+    @FocusState private var metricSearchFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
+
+    private var searchingMetrics: Bool {
+        !metricQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         ScrollView {
@@ -198,6 +236,7 @@ private struct ExportScreen: View {
             .frame(maxWidth: 650)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color(.systemGroupedBackground))
     }
 
@@ -262,23 +301,75 @@ private struct ExportScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 sectionTitle("Data types", icon: "heart.text.clipboard")
-                Button {
-                    model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
-                } label: {
-                    if model.selected.count == HealthMetric.available.count {
-                        Text("Clear")
-                    } else {
-                        HStack {
-                            Text("Select all")
-                            Text(HealthMetric.available.count, format: .number)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityHidden(true)
+                    TextField("Search data types", text: $metricQuery)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .focused($metricSearchFocused)
+                        .submitLabel(.search)
+                        .onSubmit { metricSearchFocused = false }
+                        .accessibilityIdentifier("hb.export.metricSearch")
+                    if !metricQuery.isEmpty {
+                        Button {
+                            metricQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(HBDesign.secondaryText)
+                                .frame(minWidth: 44, minHeight: 44)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                        .accessibilityIdentifier("hb.export.clearMetricSearch")
                     }
                 }
-                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                if searchingMetrics {
+                    Text("\(model.selected.count) data types selected")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityIdentifier("hb.export.filteredSelectionCount")
+                } else {
+                    Button {
+                        model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
+                    } label: {
+                        if model.selected.count == HealthMetric.available.count {
+                            Text("Clear")
+                        } else {
+                            HStack {
+                                Text("Select all")
+                                Text(HealthMetric.available.count, format: .number)
+                            }
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
             }
-            ForEach(MetricGroup.allCases) { group in
-                MetricGroupView(group: group, model: model)
-                if group != MetricGroup.allCases.last { Divider() }
+            if searchingMetrics {
+                // No bulk selection while filtering: only visible, individually tapped
+                // metric toggles can change the selection. Hidden selections stay intact.
+                let matches = HealthMetric.available.filter {
+                    MetricSearch.matches(metricQuery, title: $0.displayTitle, locale: locale)
+                }
+                if matches.isEmpty {
+                    Text("No matching data types")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityIdentifier("hb.export.noMatchingMetrics")
+                } else {
+                    ForEach(matches) { metric in
+                        MetricSelectionRow(metric: metric, model: model)
+                    }
+                }
+                Text("Search only filters the list; your other selections remain selected.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+            } else {
+                ForEach(MetricGroup.allCases) { group in
+                    MetricGroupView(group: group, model: model)
+                    if group != MetricGroup.allCases.last { Divider() }
+                }
             }
             Text("Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.")
                 .font(.caption).foregroundStyle(HBDesign.secondaryText)
@@ -386,6 +477,23 @@ private struct ExportScreen: View {
 }
 
 @MainActor
+private struct MetricSelectionRow: View {
+    let metric: HealthMetric
+    @ObservedObject var model: ExportViewModel
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { model.selected.contains(metric) },
+            set: { value in
+                if value { model.selected.insert(metric) }
+                else { model.selected.remove(metric) }
+            }
+        )) { Text(metric.displayTitle).font(.subheadline) }
+            .accessibilityIdentifier("hb.metric." + metric.rawValue)
+    }
+}
+
+@MainActor
 private struct MetricGroupView: View {
     let group: MetricGroup
     @ObservedObject var model: ExportViewModel
@@ -422,13 +530,7 @@ private struct MetricGroupView: View {
                 }
                 .font(.caption.weight(.medium))
                 ForEach(metrics) { metric in
-                    Toggle(isOn: Binding(
-                        get: { model.selected.contains(metric) },
-                        set: { value in
-                            if value { model.selected.insert(metric) }
-                            else { model.selected.remove(metric) }
-                        }
-                    )) { Text(metric.displayTitle).font(.subheadline) }
+                    MetricSelectionRow(metric: metric, model: model)
                 }
             }
         }
@@ -557,79 +659,103 @@ private struct IntegrationScreen: View {
 private struct PrivacyScreen: View {
     @ObservedObject var model: ExportViewModel
     @State private var showPairingDemo = false
-    @AppStorage("healthbridge.appearance") private var appearance = "dark"
+    @Binding var appearance: String
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
-                        .accessibilityHidden(true)
-                    Text("Privacy first.")
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("hb.settings.title")
-                    Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("ChatGPT connection", icon: "link")
-                    Label("Not available yet", systemImage: "lock")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Connection requires completed secure device pairing and private server verification.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
-                    Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                    Text("Do not share invitation codes or access tokens in chat.")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                    Button("Pairing example") { showPairingDemo = true }
-                        .buttonStyle(.bordered)
-                        .sheet(isPresented: $showPairingDemo) {
-                            PairingDemoScreen()
-                        }
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Appearance", icon: "moon")
-                    Picker("Theme", selection: $appearance) {
-                        Text("Dark").tag("dark")
-                        Text("Light").tag("light")
-                        Text("System").tag("system")
-                    }
-                    .pickerStyle(.menu)
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Data and permissions", icon: "checkmark.shield")
-                    Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
-                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
-                    Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
-                        .disabled(model.busy)
-                    Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
-                        .disabled(model.busy || model.sharedFile != nil)
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Privacy policy", icon: "doc.text")
-                    Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
-                        .font(.subheadline)
-                    Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
-                        .font(.subheadline)
-                    Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                }
-                .cardStyle()
+        // Use native, individually laid-out form rows rather than a nested
+        // custom scroll/card hierarchy. Each control has its own accessibility
+        // element, including in right-to-left locales and large text sizes.
+        Form {
+            Section {
+                Text("Privacy first.")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("hb.settings.title")
+                Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
             }
-            .padding(18)
-            .frame(maxWidth: 650)
-            .frame(maxWidth: .infinity)
+
+            Section {
+                Label("Not available yet", systemImage: "lock")
+                    .font(.subheadline.weight(.semibold))
+                Text("Connection requires completed secure device pairing and private server verification.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                Text("Planned read-only access: step, weight and sleep summaries. Permission will last at most 30 days and can be revoked.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Text("Do not share invitation codes or access tokens in chat.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Button("Pairing example") { showPairingDemo = true }
+                    .buttonStyle(.bordered)
+            } header: {
+                Text("ChatGPT connection")
+            }
+
+            Section {
+                Text("Theme")
+                    .font(.subheadline)
+                    .foregroundStyle(HBDesign.secondaryText)
+                themeOption("Dark", value: "dark", icon: "moon.fill")
+                themeOption("Light", value: "light", icon: "sun.max")
+                themeOption("System", value: "system", icon: "circle.lefthalf.filled")
+            } header: {
+                Text("Appearance")
+            }
+
+            Section {
+                Text("Change read permissions in Apple Health under your profile and Apps. HealthKit does not tell the app which read permissions were denied.")
+                    .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                Button("Clear prepared data and summaries from memory", role: .destructive) { model.invalidatePreview(); model.summary.clear() }
+                    .disabled(model.busy)
+                Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
+                    .disabled(model.busy || model.sharedFile != nil)
+            } header: {
+                Text("Data and permissions")
+            }
+
+            Section {
+                Text("Selected measurements are processed in memory. Export creates a temporary file protected by the device lock. Data is transferred to the selected recipient when you share the file, confirm an API transfer or separately enable automatic transfer. The destination service has its own retention and deletion policies.")
+                    .font(.subheadline)
+                Text("API transfers use HTTPS and standard system trust validation; redirects are rejected. The connection URL is stored in device settings and the token in Keychain. The automatic transfer destination, token and data types are stored in the device Keychain. Revoke permission in Connections. Health records are not written to iCloud or an app-owned database.")
+                    .font(.subheadline)
+                Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+            } header: {
+                Text("Privacy policy")
+            }
         }
-        .background(Color(.systemGroupedBackground))
+        // Present from the stable screen instead of an off-screen/lazy row.
+        .sheet(isPresented: $showPairingDemo) {
+            PairingDemoScreen()
+        }
+    }
+
+    // Keep appearance selection in the same SwiftUI tree and avoid presenting
+    // a native menu while the tab's preferred color scheme is being resolved.
+    private func themeOption(_ title: LocalizedStringKey, value: String, icon: String) -> some View {
+        let selected = appearance == value
+        return Button {
+            appearance = value
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundStyle(brand)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(brand)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("hb.settings.theme.\(value)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

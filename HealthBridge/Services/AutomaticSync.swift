@@ -105,15 +105,6 @@ enum AutomaticSyncDisplayStatus: Codable, Equatable {
         }
     }
 
-    // Prefer the explicit outcome of the latest attempt. Older installations
-    // have only timestamps and a display status; migrate only consistent evidence.
-    static func restoreAttemptOutcome(saved: Bool?, lastAttempt: Date?, lastSuccess: Date?,
-                                      status: Self?, now: Date) -> Bool {
-        if let saved { return saved }
-        guard let lastAttempt, let lastSuccess, status == .acceptedByServer else { return false }
-        return lastAttempt <= lastSuccess && lastSuccess <= now
-    }
-
     /// Old releases persisted localized strings. Do not redisplay arbitrary
     /// saved text or interpret it as a new successful transfer.
     static func restore(_ saved: Any?) -> Self? {
@@ -126,13 +117,44 @@ enum AutomaticSyncDisplayStatus: Codable, Equatable {
     }
 }
 
+/// One logical property-list snapshot, not two independently written scheduling
+/// keys. The disk write is best effort; no stronger crash-durability is implied.
+/// Dates shown in the UI are diagnostic and never authorize a data transfer.
+struct AutomaticSyncAttempt: Equatable {
+    let startedAt: Date
+    let succeeded: Bool
+
+    var persisted: [String: Any] {
+        ["startedAt": startedAt, "succeeded": succeeded]
+    }
+
+    static func decode(_ saved: Any?) -> Self? {
+        guard let fields = saved as? [String: Any], fields.count == 2,
+              let startedAt = fields["startedAt"] as? Date,
+              startedAt.timeIntervalSinceReferenceDate.isFinite,
+              let succeeded = fields["succeeded"] as? Bool else { return nil }
+        return Self(startedAt: startedAt, succeeded: succeeded)
+    }
+
+    static func restore(saved: Any?, lastAttempt: Date?, lastSuccess: Date?,
+                        status: AutomaticSyncDisplayStatus?, now: Date) -> Self? {
+        if let existing = decode(saved) { return existing }
+        guard let lastAttempt, lastAttempt.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        // A malformed new snapshot cannot silently be upgraded to success.
+        // For first migration only, preserve consistent legacy accepted history.
+        let succeeded = saved == nil && status == .acceptedByServer
+            && lastSuccess.map { lastAttempt <= $0 && $0 <= now } == true
+        return Self(startedAt: lastAttempt, succeeded: succeeded)
+    }
+}
+
 @MainActor
 final class AutomaticSync: ObservableObject {
     static let taskIdentifier = "com.kaplanmustafa.healthbridge.refresh"
     private static let enabledKey = "healthbridge.auto.enabled"
     private static let attemptKey = "healthbridge.auto.lastAttempt"
     private static let successKey = "healthbridge.auto.lastSuccess"
-    private static let attemptSucceededKey = "healthbridge.auto.lastAttemptSucceeded"
+    private static let attemptStateKey = "healthbridge.auto.latestAttempt"
     private static let statusKey = "healthbridge.auto.status"
 
     @Published private(set) var enabled: Bool
@@ -147,8 +169,8 @@ final class AutomaticSync: ObservableObject {
     private let service = HealthKitService()
     private let api = APIClient()
     private var activeTask: Task<Void, Never>?
-    // Track the outcome of the latest attempt independently of wall-clock dates.
-    private var lastAttemptSucceeded = false
+    // Canonical scheduling snapshot; legacy dates are diagnostic/migration only.
+    private var lastAttemptState: AutomaticSyncAttempt?
 
     init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
@@ -157,12 +179,16 @@ final class AutomaticSync: ObservableObject {
         status = AutomaticSyncDisplayStatus.restore(UserDefaults.standard.object(forKey: Self.statusKey))
         if enabled {
             profile = try? AutomaticSyncVault.load()
-            let savedOutcome = defaults.object(forKey: Self.attemptSucceededKey) as? Bool
-            lastAttemptSucceeded = AutomaticSyncDisplayStatus.restoreAttemptOutcome(
-                saved: savedOutcome, lastAttempt: lastAttempt, lastSuccess: lastSuccess, status: status, now: Date())
-            if savedOutcome == nil {
-                // Migrate once; a later clock change must not reinterpret old history.
-                defaults.set(lastAttemptSucceeded, forKey: Self.attemptSucceededKey)
+            let saved = defaults.object(forKey: Self.attemptStateKey)
+            if let restored = AutomaticSyncAttempt.restore(saved: saved,
+                lastAttempt: lastAttempt, lastSuccess: lastSuccess, status: status, now: Date()) {
+                lastAttemptState = restored
+                lastAttempt = restored.startedAt
+                // Migrate or repair the snapshot once; future launches use it
+                // instead of reinterpreting the wall-clock diagnostics.
+                if AutomaticSyncAttempt.decode(saved) == nil {
+                    defaults.set(restored.persisted, forKey: Self.attemptStateKey)
+                }
             }
         }
     }
@@ -177,8 +203,8 @@ final class AutomaticSync: ObservableObject {
         status = nil
         defaults.removeObject(forKey: Self.attemptKey)
         defaults.removeObject(forKey: Self.successKey)
-        lastAttemptSucceeded = false
-        defaults.removeObject(forKey: Self.attemptSucceededKey)
+        lastAttemptState = nil
+        defaults.removeObject(forKey: Self.attemptStateKey)
         defaults.removeObject(forKey: Self.statusKey)
         defaults.set(true, forKey: Self.enabledKey)
         enabled = true
@@ -198,8 +224,8 @@ final class AutomaticSync: ObservableObject {
         scheduleWarning = nil
         defaults.removeObject(forKey: Self.attemptKey)
         defaults.removeObject(forKey: Self.successKey)
-        lastAttemptSucceeded = false
-        defaults.removeObject(forKey: Self.attemptSucceededKey)
+        lastAttemptState = nil
+        defaults.removeObject(forKey: Self.attemptStateKey)
         defaults.removeObject(forKey: Self.statusKey)
         try AutomaticSyncVault.delete()
     }
@@ -216,7 +242,16 @@ final class AutomaticSync: ObservableObject {
     }
 
     private var nextAttempt: Date {
-        AutomaticSyncProfile.nextAttempt(after: lastAttempt, succeeded: lastAttemptSucceeded, now: Date())
+        AutomaticSyncProfile.nextAttempt(after: lastAttemptState?.startedAt,
+                                         succeeded: lastAttemptState?.succeeded ?? false, now: Date())
+    }
+
+    private func recordAttempt(_ attempt: AutomaticSyncAttempt) {
+        // Save timestamp and outcome together before updating legacy diagnostics.
+        defaults.set(attempt.persisted, forKey: Self.attemptStateKey)
+        lastAttemptState = attempt
+        lastAttempt = attempt.startedAt
+        defaults.set(attempt.startedAt, forKey: Self.attemptKey)
     }
 
     func schedule() {
@@ -249,15 +284,12 @@ final class AutomaticSync: ObservableObject {
             profile = grant
             try grant.validate()
             if !force && Date() < nextAttempt { return }
-            let attemptedAt = Date()
-            // Persist a non-success before starting work. A crash, cancellation or
-            // failure must use the retry interval, even after a clock rollback.
-            lastAttemptSucceeded = false
-            defaults.set(false, forKey: Self.attemptSucceededKey)
-            lastAttempt = attemptedAt
-            defaults.set(attemptedAt, forKey: Self.attemptKey)
+            // Persist one non-success snapshot before starting work. A crash,
+            // cancellation or failure uses the retry interval after clock changes.
+            let attempt = AutomaticSyncAttempt(startedAt: Date(), succeeded: false)
+            recordAttempt(attempt)
             running = true
-            let work = Task { @MainActor in await self.perform(grant) }
+            let work = Task { @MainActor in await self.perform(grant, attempt: attempt) }
             activeTask = work
             await withTaskCancellationHandler {
                 await work.value
@@ -271,7 +303,7 @@ final class AutomaticSync: ObservableObject {
         }
     }
 
-    private func perform(_ grant: AutomaticSyncProfile) async {
+    private func perform(_ grant: AutomaticSyncProfile, attempt: AutomaticSyncAttempt) async {
         do {
             try Task.checkCancellation()
             let window = AutomaticSyncProfile.window(endingAt: Date())
@@ -298,8 +330,7 @@ final class AutomaticSync: ObservableObject {
             lastSuccess = completedAt
             defaults.set(completedAt, forKey: Self.successKey)
             setStatus(.acceptedByServer)
-            lastAttemptSucceeded = true
-            defaults.set(true, forKey: Self.attemptSucceededKey)
+            recordAttempt(AutomaticSyncAttempt(startedAt: attempt.startedAt, succeeded: true))
         } catch {
             guard enabled, profile?.id == grant.id else { return }
             if Task.isCancelled {
