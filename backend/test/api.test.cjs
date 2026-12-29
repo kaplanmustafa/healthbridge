@@ -178,6 +178,49 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const hidden=await fetch(base+'/mcp/private',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       assert.equal(hidden.status,404);
     });
+    await t.test('concurrent owner confirmation is single-use and revocation wins the final state',async()=>{
+      // Fresh fictional owners avoid affecting the earlier A/B grants.
+      const C=await db.createUser(),D=await db.createUser();
+      const mc='Bearer '+C.token,md='Bearer '+D.token;
+      const cIdentity={...identity,subject:'synthetic-concurrent-confirmation'};
+      const dIdentity={...identity,subject:'synthetic-concurrent-other-owner'};
+      await grant(md,dIdentity);
+
+      const p=await pair(mc,cIdentity);
+      const duplicate=await Promise.allSettled([
+        consent.confirmPairing(mc,p.id,p.proof,approval),
+        consent.confirmPairing(mc,p.id,p.proof,approval)
+      ]);
+      const completed=duplicate.filter(r=>r.status==='fulfilled');
+      const rejected=duplicate.filter(r=>r.status==='rejected');
+      assert.equal(completed.length,1);
+      assert.deepEqual(completed[0].value,{granted:true});
+      assert.equal(rejected.length,1);
+      assert.equal(rejected[0].reason.getStatus(),403);
+      assert.equal((await consent.status(mc)).activeGrantCount,1);
+      assert.equal(await authorized(cIdentity),C.ownerId);
+
+      // Race a fresh approval against revocation. If confirmation acquires the
+      // owner lock first, revoke must remove its grant; if revoke acquires it
+      // first, confirmation must fail. Neither ordering may leave read access.
+      const pending=await pair(mc,cIdentity);
+      const [confirmed,revoked]=await Promise.allSettled([
+        consent.confirmPairing(mc,pending.id,pending.proof,approval),
+        consent.revokeAll(mc)
+      ]);
+      assert.equal(revoked.status,'fulfilled');
+      assert.deepEqual(revoked.value,{revoked:true});
+      if(confirmed.status==='fulfilled'){
+        assert.deepEqual(confirmed.value,{granted:true});
+      }else{
+        assert.equal(confirmed.reason.getStatus(),403);
+      }
+      assert.equal((await consent.status(mc)).activeGrantCount,0);
+      await assert.rejects(authorized(cIdentity),err=>err.getStatus()===403);
+      await assert.rejects(consent.confirmPairing(mc,pending.id,pending.proof,approval),err=>err.getStatus()===403);
+      assert.equal(await authorized(dIdentity),D.ownerId);
+      assert.equal((await consent.status(md)).activeGrantCount,1);
+    });
     const {PrivateHealthSummary}=require('../dist/private-health-summary');
     const privateSummary=new PrivateHealthSummary(db);
     await t.test('private summaries honor consent and isolate owners without disclosing raw records',async()=>{
