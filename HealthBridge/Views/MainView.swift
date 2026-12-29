@@ -41,35 +41,52 @@ struct MainView: View {
     @ObservedObject var model: ExportViewModel
     @Binding var appearance: String
     @State private var tab: Tab = .export
+    @State private var path: [HomeRoute] = []
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab { case export, integration, settings }
+    enum Tab {
+        case export, integration, settings
 
+        var title: LocalizedStringKey {
+            switch self {
+            case .export: "HealthBridge"
+            case .integration: "Connections"
+            case .settings: "Settings"
+            }
+        }
+    }
+
+    // Keep a single navigation host across root tab transitions. On iOS 26
+    // the tab selection could update while the previous tab's navigation
+    // controller remained visible and XCTest never observed idle. Only Home
+    // has push destinations; tab switches return to the shared root.
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack {
-                HomeScreen(model: model, openIntegration: { tab = .integration })
-                    .navigationTitle("HealthBridge")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Home", systemImage: "house") }
-            .tag(Tab.export)
+        NavigationStack(path: $path) {
+            TabView(selection: $tab) {
+                HomeScreen(model: model, openIntegration: openIntegration)
+                    .tabItem { Label("Home", systemImage: "house") }
+                    .tag(Tab.export)
 
-            NavigationStack {
                 IntegrationScreen(model: model, openExport: { tab = .export })
-                    .navigationTitle("Connections")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .tabItem { Label("Connections", systemImage: "link") }
-            .tag(Tab.integration)
+                    .tabItem { Label("Connections", systemImage: "link") }
+                    .tag(Tab.integration)
 
-            NavigationStack {
                 PrivacyScreen(model: model, appearance: $appearance)
-                    .navigationTitle("Settings")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .tabItem { Label("Settings", systemImage: "gearshape") }
+                    .tag(Tab.settings)
             }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(Tab.settings)
+            .navigationTitle(tab.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: HomeRoute.self) { route in
+                switch route {
+                case .manualExport:
+                    ExportScreen(model: model, openIntegration: openIntegration)
+                        .navigationTitle("Manual export")
+                case .summary:
+                    SummaryScreen(model: model.summary)
+                        .navigationTitle("Health summary")
+                }
+            }
         }
         .tint(brand)
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -106,6 +123,15 @@ struct MainView: View {
             }
         }
     }
+
+    private func openIntegration() {
+        path.removeAll()
+        tab = .integration
+    }
+}
+
+private enum HomeRoute: Hashable {
+    case manualExport, summary
 }
 
 private struct ShareSheet: UIViewControllerRepresentable {
@@ -152,18 +178,12 @@ private struct HomeScreen: View {
                 .cardStyle()
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Health data", icon: "heart")
-                    NavigationLink {
-                        ExportScreen(model: model, openIntegration: openIntegration)
-                            .navigationTitle("Manual export")
-                    } label: {
+                    NavigationLink(value: HomeRoute.manualExport) {
                         Label("Select and export data", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityIdentifier("hb.home.manualExport")
                     Divider()
-                    NavigationLink {
-                        SummaryScreen(model: model.summary)
-                            .navigationTitle("Health summary")
-                    } label: {
+                    NavigationLink(value: HomeRoute.summary) {
                         Label("View health summary", systemImage: "chart.bar.xaxis")
                     }
                     .accessibilityIdentifier("hb.home.summary")
