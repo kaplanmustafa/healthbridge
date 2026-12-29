@@ -3,6 +3,19 @@ import XCTest
 @testable import HealthBridge
 
 final class LocalizationTests: XCTestCase {
+    func testMetricSearchMatchesLocalizedLabelsWithoutChangingIdentifiers() {
+        let en = Locale(identifier: "en_US")
+        let tr = Locale(identifier: "tr_TR")
+        XCTAssertTrue(MetricSearch.matches("  HEART  rate ", title: "Resting heart rate", locale: en))
+        XCTAssertTrue(MetricSearch.matches("rate heart", title: "Resting heart rate", locale: en))
+        XCTAssertFalse(MetricSearch.matches("heart sleep", title: "Resting heart rate", locale: en))
+        XCTAssertTrue(MetricSearch.matches("NABIZ", title: "Nabız", locale: tr))
+        XCTAssertTrue(MetricSearch.matches("Frequence", title: "Fréquence cardiaque", locale: Locale(identifier: "fr_FR")))
+        XCTAssertTrue(MetricSearch.matches("心拍", title: "安静時心拍数", locale: Locale(identifier: "ja_JP")))
+        XCTAssertTrue(MetricSearch.matches("   ", title: "Steps", locale: en))
+        XCTAssertEqual(HealthMetric.steps.rawValue, "steps")
+    }
+
     func testAutomaticTransferStatusRoundTripsWithoutDisplayText() throws {
         let statuses: [AutomaticSyncDisplayStatus] = [
             .deviceLocked, .grantRequired, .configurationUnreadable, .partialRead,

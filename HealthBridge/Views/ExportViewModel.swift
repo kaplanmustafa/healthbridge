@@ -90,9 +90,17 @@ final class ExportViewModel: ObservableObject {
     func prepare() async {
         guard !busy else { return }
         busy = true
-        defer { busy = false }
         invalidatePreview()
         let revision = previewRevision
+        defer {
+            // Close this attempt even when the reader retains a progress callback.
+            // A cancelled read must leave no export or partial progress behind.
+            if previewRevision == revision {
+                if Task.isCancelled { invalidatePreview() }
+                else { previewRevision = UUID() }
+            }
+            busy = false
+        }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: startDate)
         guard let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: endDate)),
@@ -104,7 +112,8 @@ final class ExportViewModel: ObservableObject {
             guard previewRevision == revision else { return }
             permissionRequested = true
             let result = try await service.read(metrics: metrics, start: start, endExclusive: end) { [weak self] done, total in
-                guard let self, self.previewRevision == revision, total > 0 else { return }
+                guard let self, self.previewRevision == revision, !Task.isCancelled,
+                      total > 0, done >= 0, done <= total else { return }
                 self.progress = Double(done) / Double(total)
             }
             try Task.checkCancellation()
@@ -112,9 +121,14 @@ final class ExportViewModel: ObservableObject {
             export = result
             if result.records.isEmpty { alert = HealthBridgeError.noRecords.localizedDescription }
         } catch is CancellationError {
-            // Cancelled preparation must not publish an export or display a stale error.
+            // A reader may report cancellation without the parent task being cancelled.
+            if previewRevision == revision { invalidatePreview() }
         } catch {
             guard previewRevision == revision else { return }
+            // A framework can report its own error after cancellation, instead of
+            // throwing CancellationError. Do not surface that obsolete outcome.
+            guard !Task.isCancelled else { invalidatePreview(); return }
+            progress = 0
             alert = error.localizedDescription
         }
     }

@@ -744,7 +744,7 @@ final class ExportTests: XCTestCase {
     private final class PreviewReaderStub: ExportPreviewReading {
         let result: HealthExport
         var onRequest: (() -> Void)?
-        var onRead: (() -> Void)?
+        var onRead: (() throws -> Void)?
         private(set) var readCount = 0
 
         init(result: HealthExport) { self.result = result }
@@ -756,7 +756,8 @@ final class ExportTests: XCTestCase {
         func read(metrics: Set<HealthMetric>, start: Date, endExclusive: Date,
                   progress: @escaping @MainActor (Int, Int) -> Void) async throws -> HealthExport {
             readCount += 1
-            onRead?()
+            progress(1, 2)
+            try onRead?()
             progress(1, 1)
             return result
         }
@@ -818,6 +819,47 @@ final class ExportTests: XCTestCase {
         XCTAssertFalse(model.ready)
         XCTAssertFalse(model.consent)
         XCTAssertFalse(model.busy)
+        #endif
+    }
+
+    @MainActor
+    func testCancelledPreviewDiscardsProgressAndNonCancellationError() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        model.alert = nil
+        // Simulate an underlying framework returning an ordinary error even
+        // after cancellation, with some progress already reported.
+        var preparation: Task<Void, Never>?
+        reader.onRead = {
+            preparation?.cancel()
+            throw HealthBridgeError.unavailable
+        }
+        preparation = Task { await model.prepare() }
+        await preparation?.value
+        reader.onRead = nil
+        preparation = nil
+
+        XCTAssertEqual(reader.readCount, 1)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertNil(model.alert)
+        XCTAssertEqual(model.progress, 0)
+        XCTAssertFalse(model.busy)
+
+        // A fresh request still completes normally.
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 2)
+        XCTAssertTrue(model.ready)
+        XCTAssertEqual(model.export, reader.result)
+        XCTAssertEqual(model.progress, 1)
         #endif
     }
 

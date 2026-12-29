@@ -1,17 +1,9 @@
 name: Backend CI
 on:
+  # Every main commit needs release-provenance evidence, including iOS-only
+  # and documentation changes. Feature branches are covered by the PR trigger.
   push:
-    paths:
-      - 'backend/**'
-      - 'render.yaml'
-      - 'render-neon.yaml'
-      - '.dockerignore'
-      - 'docs/healthbridge-v2.schema.json'
-      - 'docs/example-export-v2.json'
-      - '.github/workflows/backend-ci.yml'
-      - '.github/workflows/testflight.yml'
-      - '.github/scripts/verify-testflight-ci.sh'
-      - 'HealthBridge.xcodeproj/project.pbxproj'
+    branches: [main]
   pull_request:
     paths:
       - 'backend/**'
