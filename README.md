@@ -4,7 +4,7 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 
 ## Kullanılabilir sürüm ve bağlantı durumu
 
-- Son doğrulanan dahili TestFlight yüklemesi: **1.5** ([yükleme kaydı](https://github.com/kaplanmustafa/healthbridge/actions/runs/51390686628)). `main` dalındaki 1.6, yeni bir TestFlight yüklemesi doğrulanana kadar geliştirme adayıdır.
+- Son doğrulanan dahili TestFlight yüklemesi: **1.6 (13)**, 29 Aralık 2026 ([yükleme kaydı](https://github.com/kaplanmustafa/healthbridge/actions/runs/52533028546)). Bu kayıt Apple'a başarılı yüklemeyi doğrular; işlenme, bir test cihazına kurulum veya fiziksel HealthKit QA sonucu değildir. Yüklenen kaynak commit `6460941dc99b3ebd7f77cdfdb29d4083598e6c82` için [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820858) ve [Backend CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820817) başarılıdır.
 - Ana sayfadan yerel sağlık özeti ve manuel CSV/JSON aktarımı kullanılabilir. Bağlantılar sekmesinde kullanıcı tarafından onaylanan genel HTTPS API aktarımı ve ayrı sentetik bulut önizlemesi bulunur.
 - ChatGPT önizlemesi yalnızca yapay örnek döndürür; kişisel Apple Sağlık verilerine otomatik erişim henüz etkin değildir. Bu iki akış aynı değildir. Ayrıntılar: [sentetik önizleme](docs/CHATGPT-PLUGIN.md), [özel gerçek veri koşulları](docs/PRIVATE-HEALTH-READ.md).
 
@@ -75,7 +75,7 @@ Klinik FHIR belgeleri, reçeteler, ilaç listeleri/doz olayları, aktivite halka
 
 ## 4. API entegrasyonu
 
-[API sözleşmesi](docs/API.md), [JSON Schema](docs/healthbridge-v2.schema.json) ve [örnek veri](docs/example-export.json) dosyalarına bak. Her hedefin API formatı farklıdır; kabul edilmeyen şemalarda bir dönüştürücü/adapter gerekir. OAuth gerektiren servisler için servis özelinde entegrasyon yazılmalıdır. Bu sürüm genel OAuth, kendi bulut sunucusu veya hedefe özel connector içermez.
+[API sözleşmesi](docs/API.md), [JSON Schema](docs/healthbridge-v2.schema.json) ve [örnek veri](docs/example-export.json) dosyalarına bak. Her hedefin API formatı farklıdır; kabul edilmeyen şemalarda bir dönüştürücü/adapter gerekir. OAuth gerektiren servisler için servis özelinde entegrasyon yazılmalıdır. Bu sürüm gerçek sağlık verileri için genel OAuth, canlı özel veri sunucusu veya hedefe özel ChatGPT erişimi sağlamaz. Ayrı bulut ve OAuth önizlemeleri yalnızca sentetik örnekler içindir.
 
 ### Otomatik aktarım (1.2)
 
