@@ -67,8 +67,25 @@ final class NavigationSmokeTests: XCTestCase {
         try selectTab(app, settings)
         try assertTitle(app, "hb.settings.title", settingsTitle)
         capture("\(prefix)-settings")
+        if prefix == "en-dark" {
+            try verifyDarkAppearanceOptions(app)
+        }
         try selectTab(app, home)
         try assertTitle(app, "hb.home.title", homeTitle)
+    }
+
+    @MainActor
+    private func verifyDarkAppearanceOptions(_ app: XCUIApplication) throws {
+        for value in ["dark", "light", "system"] {
+            let option = app.buttons.matching(identifier: "hb.settings.theme.\(value)").firstMatch
+            for _ in 0..<4 where !option.isHittable { app.swipeUp() }
+            guard option.exists, option.isHittable else {
+                XCTFail("Missing accessible appearance option: \(value)")
+                return
+            }
+            XCTAssertEqual(option.isSelected, value == "dark", "Unexpected selection for \(value).")
+        }
+        capture("en-dark-theme-options")
     }
 
     @MainActor

@@ -8,7 +8,7 @@ struct HealthBridgeApp: App {
     init() { ExportService.clearTemporaryExports() }
     var body: some Scene {
         WindowGroup {
-            MainView(model: model)
+            MainView(model: model, appearance: $appearance)
                 .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
         }
         .backgroundTask(.appRefresh(AutomaticSync.taskIdentifier)) {
