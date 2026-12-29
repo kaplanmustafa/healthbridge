@@ -566,14 +566,10 @@ private struct PrivacyScreen: View {
         // element, including in right-to-left locales and large text sizes.
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: "lock.shield.fill").font(.system(size: 38)).foregroundStyle(brand)
-                        .accessibilityHidden(true)
-                    Text("Privacy first.")
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("hb.settings.title")
-                }
+                Text("Privacy first.")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("hb.settings.title")
                 Text("HealthBridge does not modify Apple Health records or use them for advertising or analytics. Local export requires no HealthBridge account or server.")
                     .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
             }
@@ -590,7 +586,7 @@ private struct PrivacyScreen: View {
                 Button("Pairing example") { showPairingDemo = true }
                     .buttonStyle(.bordered)
             } header: {
-                sectionTitle("ChatGPT connection", icon: "link")
+                Text("ChatGPT connection")
             }
 
             Section {
@@ -601,7 +597,7 @@ private struct PrivacyScreen: View {
                 themeOption("Light", value: "light", icon: "sun.max")
                 themeOption("System", value: "system", icon: "circle.lefthalf.filled")
             } header: {
-                sectionTitle("Appearance", icon: "moon")
+                Text("Appearance")
             }
 
             Section {
@@ -612,7 +608,7 @@ private struct PrivacyScreen: View {
                 Button("Clear temporary export files", role: .destructive) { ExportService.clearTemporaryExports() }
                     .disabled(model.busy || model.sharedFile != nil)
             } header: {
-                sectionTitle("Data and permissions", icon: "checkmark.shield")
+                Text("Data and permissions")
             }
 
             Section {
@@ -623,7 +619,7 @@ private struct PrivacyScreen: View {
                 Text(verbatim: "HealthBridge \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
                     .font(.caption).foregroundStyle(HBDesign.secondaryText)
             } header: {
-                sectionTitle("Privacy policy", icon: "doc.text")
+                Text("Privacy policy")
             }
         }
         // Present from the stable screen instead of an off-screen/lazy row.
