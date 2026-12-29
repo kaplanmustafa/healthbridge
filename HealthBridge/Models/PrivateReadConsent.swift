@@ -3,6 +3,13 @@ import Foundation
 enum PrivateReadMetric: String, CaseIterable, Identifiable, Codable {
     case steps, weight, sleep
     var id: String { rawValue }
+    var displayTitle: String {
+        switch self {
+        case .steps: return String(localized: "Steps")
+        case .weight: return String(localized: "Weight")
+        case .sleep: return String(localized: "Sleep")
+        }
+    }
     var title: String {
         switch self {
         case .steps: return "Adım"

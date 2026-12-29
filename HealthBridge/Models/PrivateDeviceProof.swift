@@ -274,35 +274,105 @@ struct PrivateRegisteredDeviceIdentity {
         try JSONEncoder().encode(ChallengeRequest(deviceId: deviceId))
     }
 
-    // Validate the flat wire grammar before Foundation can collapse duplicate keys.
-    // Escaped member names are deliberately not part of this private contract.
-    private static func hasUniqueChallengeFields(_ data: Data) -> Bool {
-        guard let json = String(data: data, encoding: .utf8) else { return false }
-        let whitespace = #"[ \t\r\n]*"#
-        let pair = #""([A-Za-z]+)"[ \t\r\n]*:[ \t\r\n]*(?:"(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"|-?(?:0|[1-9][0-9]*))"#
-        let grammar = "\\A" + whitespace + "\\{" + whitespace + pair
-            + "(?:" + whitespace + "," + whitespace + pair + ")*"
-            + whitespace + "\\}" + whitespace + "\\z"
-        let range = NSRange(json.startIndex..<json.endIndex, in: json)
-        guard let full = try? NSRegularExpression(pattern: grammar),
-              full.firstMatch(in: json, range: range) != nil,
-              let members = try? NSRegularExpression(pattern: pair) else { return false }
-        let keys = members.matches(in: json, range: range).compactMap { match -> String? in
-            guard let keyRange = Range(match.range(at: 1), in: json) else { return nil }
-            return String(json[keyRange])
+    // The server emits a flat, six-field JSON object with ASCII strings and a
+    // nonnegative integer timestamp. Parse that exact wire contract once,
+    // without regex backtracking or Foundation's duplicate-key normalization.
+    // Only slash escapes are accepted in values (JSONEncoder can emit \/).
+    // Member names are always literal. No caller-supplied transcript is trusted.
+    private struct PairingBeginChallengeDecoder {
+        let bytes: [UInt8]
+        var offset = 0
+
+        mutating func skipWhitespace() {
+            while offset < bytes.count {
+                switch bytes[offset] {
+                case 9, 10, 13, 32: offset += 1
+                default: return
+                }
+            }
         }
-        return keys.count == 6 &&
-            Set(keys) == Set(["audience", "deviceId", "action", "nonce", "publicKeyHash", "expiresAt"])
+
+        mutating func require(_ byte: UInt8) throws {
+            guard offset < bytes.count, bytes[offset] == byte else {
+                throw PrivateDeviceProofError.invalidChallenge
+            }
+            offset += 1
+        }
+
+        mutating func readString(allowEscapedSlash: Bool) throws -> String {
+            try require(34) // opening quote
+            var value = [UInt8]()
+            while offset < bytes.count {
+                let byte = bytes[offset]
+                offset += 1
+                switch byte {
+                case 34: return String(decoding: value, as: UTF8.self)
+                case 92: // escape
+                    guard allowEscapedSlash, offset < bytes.count, bytes[offset] == 47 else {
+                        throw PrivateDeviceProofError.invalidChallenge
+                    }
+                    value.append(47)
+                    offset += 1
+                case 32...126: value.append(byte)
+                default: throw PrivateDeviceProofError.invalidChallenge
+                }
+            }
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+
+        mutating func readTimestamp() throws -> Int64 {
+            let start = offset
+            while offset < bytes.count, (48...57).contains(bytes[offset]) {
+                offset += 1
+            }
+            guard offset > start, offset - start == 1 || bytes[start] != 48,
+                  let value = Int64(String(decoding: bytes[start..<offset], as: UTF8.self)) else {
+                throw PrivateDeviceProofError.invalidChallenge
+            }
+            return value
+        }
+
+        mutating func decode() throws -> PrivateDeviceActionChallenge {
+            var seen = Set<String>()
+            var fields = [String: String]()
+            var expiresAt: Int64?
+            skipWhitespace()
+            try require(123) // {
+            for fieldIndex in 0..<6 {
+                skipWhitespace()
+                let key = try readString(allowEscapedSlash: false)
+                guard seen.insert(key).inserted else { throw PrivateDeviceProofError.invalidChallenge }
+                skipWhitespace()
+                try require(58) // :
+                skipWhitespace()
+                switch key {
+                case "audience", "deviceId", "action", "nonce", "publicKeyHash":
+                    fields[key] = try readString(allowEscapedSlash: true)
+                case "expiresAt":
+                    expiresAt = try readTimestamp()
+                default: throw PrivateDeviceProofError.invalidChallenge
+                }
+                skipWhitespace()
+                try require(fieldIndex == 5 ? 125 : 44) // } or ,
+            }
+            skipWhitespace()
+            guard offset == bytes.count, let audience = fields["audience"],
+                  let deviceId = fields["deviceId"], let action = fields["action"],
+                  let nonce = fields["nonce"], let publicKeyHash = fields["publicKeyHash"],
+                  let expiresAt else { throw PrivateDeviceProofError.invalidChallenge }
+            return PrivateDeviceActionChallenge(audience: audience, deviceId: deviceId,
+                action: action, nonce: nonce, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
+        }
     }
 
     /// Accept only the documented challenge fields and sign against the local
     /// registration. The response cannot supply a new device ID, key or audience.
     func pairingBeginBody(challengeData: Data, now: Date = Date()) throws -> Data {
-        guard !challengeData.isEmpty, challengeData.count <= 4096,
-              Self.hasUniqueChallengeFields(challengeData) else {
+        guard !challengeData.isEmpty, challengeData.count <= 4096 else {
             throw PrivateDeviceProofError.invalidChallenge
         }
-        let challenge = try JSONDecoder().decode(PrivateDeviceActionChallenge.self, from: challengeData)
+        var decoder = PairingBeginChallengeDecoder(bytes: Array(challengeData))
+        let challenge = try decoder.decode()
         let signature = try signPairingBegin(challenge: challenge, now: now)
         return try JSONEncoder().encode(BeginRequest(deviceId: deviceId, signature: signature))
     }

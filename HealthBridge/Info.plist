@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleDevelopmentRegion</key><string>tr</string>
+  <key>CFBundleDevelopmentRegion</key><string>$(DEVELOPMENT_LANGUAGE)</string>
   <key>CFBundleDisplayName</key><string>HealthBridge</string>
   <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
@@ -14,9 +14,9 @@
   <key>LSRequiresIPhoneOS</key><true/>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>NSHealthShareUsageDescription</key>
-  <string>Seçtiğin Apple Sağlık kayıtlarını önizlemek, CSV/JSON olarak dışa aktarmak veya yalnızca onayladığın sağlık hizmetine göndermek için okuma izni gerekir.</string>
+  <string>Read access is required to preview your selected Apple Health records, export them as CSV/JSON, or send them only to a health service you approve.</string>
   <key>NSHealthUpdateUsageDescription</key>
-  <string>HealthBridge, seçtiğin sağlık kayıtlarını önizlemek ve dışa aktarmak için Sağlık erişimini kullanır. Sağlık kayıtlarını güncellemez veya yeni kayıt yazmaz.</string>
+  <string>HealthBridge uses Health access to preview and export the health records you select. It does not modify health records or write new ones.</string>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
   <key>UIBackgroundModes</key><array><string>fetch</string></array>
   <key>BGTaskSchedulerPermittedIdentifiers</key>

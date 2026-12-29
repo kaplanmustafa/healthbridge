@@ -202,6 +202,18 @@ final class ExportTests: XCTestCase {
             registeredDeviceId: id, publicKey: signer.publicKey, now: now)
         XCTAssertTrue(key.isValidSignature(signature, for: transcript))
 
+        // Match the server's ordinary JSON and tolerate harmless member order
+        // and whitespace, rather than relying on JSONEncoder's slash escapes.
+        let wireEncoder = JSONEncoder()
+        wireEncoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        let serverWire = try wireEncoder.encode(challenge)
+        let serverBody = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: identity.pairingBeginBody(challengeData: serverWire, now: now)) as? [String: String])
+        let serverSignature = try P256.Signing.ECDSASignature(rawRepresentation:
+            PrivateDeviceProofChallenge.decode(try XCTUnwrap(serverBody["signature"]), count: 64))
+        XCTAssertEqual(serverBody["deviceId"], id)
+        XCTAssertTrue(key.isValidSignature(serverSignature, for: transcript))
+
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         for (field, value) in [
             ("deviceId", "e92d382f-601a-43b5-9c5d-f6ee22a614ac"),
@@ -234,6 +246,16 @@ final class ExportTests: XCTestCase {
         }
         let escapedKey = original.replacingOccurrences(of: #""deviceId""#, with: #""\u0064eviceId""#)
         XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: Data(escapedKey.utf8), now: now))
+        for alternateTimestamp in ["01700000060000", "1700000060000.0", "17e11",
+                                   "9223372036854775808", "-1", "true"] {
+            let invalid = original.replacingOccurrences(of: "1700000060000", with: alternateTimestamp)
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: Data(invalid.utf8), now: now))
+        }
+        let escapedAction = original.replacingOccurrences(of: "pairing.begin", with: #"pairing\u002ebegin"#)
+        for invalid in [escapedAction, String(original.dropLast()) + ",}", original + "{}",
+                        "\u{FEFF}" + original, original.replacingOccurrences(of: "pairing.begin", with: "pairing.begın")] {
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: Data(invalid.utf8), now: now))
+        }
         var missing = object
         missing.removeValue(forKey: "action")
         XCTAssertThrowsError(try identity.pairingBeginBody(

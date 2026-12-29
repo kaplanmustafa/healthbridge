@@ -75,6 +75,43 @@ private enum AutomaticSyncVault {
     }
 }
 
+/// Display-only status codes. Persist machine-readable codes, never localized text,
+/// credentials, raw errors or health records. These do not authorize a transfer.
+enum AutomaticSyncDisplayStatus: Codable, Equatable {
+    case deviceLocked, grantRequired, configurationUnreadable, partialRead, noRecords
+    case deferredLocked, acceptedByServer, interrupted, httpRejected(Int), failed, historyUnavailable
+
+    var message: String {
+        switch self {
+        case .deviceLocked: return String(localized: "Device locked. Retrying at the next opportunity.")
+        case .grantRequired: return String(localized: "Set up automatic transfer permission again.")
+        case .configurationUnreadable: return String(localized: "Automatic transfer settings could not be read. Remove the connection and set it up again.")
+        case .partialRead: return String(localized: "Some data types could not be read. No partial package was sent. Check permissions.")
+        case .noRecords: return String(localized: "No records to transfer. Readings or read permission may be unavailable.")
+        case .deferredLocked: return String(localized: "Device locked during transfer. Transfer deferred.")
+        case .acceptedByServer: return String(localized: "The server accepted the transfer. Processing the records depends on the recipient.")
+        case .interrupted: return String(localized: "Transfer interrupted. It will be retried next time.")
+        case .httpRejected(let code):
+            // HTTP codes are protocol identifiers, not localized measurements.
+            let message = String(localized: "The server returned an HTTP error. Last successful transfer is unchanged.")
+            return (100...599).contains(code) ? message + " (HTTP " + String(code) + ")" : message
+        case .failed: return String(localized: "Transfer could not be completed. Check permissions, connection and data volume.")
+        case .historyUnavailable: return String(localized: "Previous status is unavailable.")
+        }
+    }
+
+    /// Old releases persisted localized strings. Do not redisplay arbitrary
+    /// saved text or interpret it as a new successful transfer.
+    static func restore(_ saved: Any?) -> Self? {
+        guard let saved else { return nil }
+        if let data = saved as? Data,
+           let decoded = try? JSONDecoder().decode(Self.self, from: data) {
+            return decoded
+        }
+        return .historyUnavailable
+    }
+}
+
 @MainActor
 final class AutomaticSync: ObservableObject {
     static let taskIdentifier = "com.kaplanmustafa.healthbridge.refresh"
@@ -88,7 +125,7 @@ final class AutomaticSync: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var lastAttempt: Date?
     @Published private(set) var lastSuccess: Date?
-    @Published private(set) var status: String?
+    @Published private(set) var status: AutomaticSyncDisplayStatus?
     @Published private(set) var scheduleWarning: String?
 
     private let defaults = UserDefaults.standard
@@ -100,7 +137,7 @@ final class AutomaticSync: ObservableObject {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         lastAttempt = UserDefaults.standard.object(forKey: Self.attemptKey) as? Date
         lastSuccess = UserDefaults.standard.object(forKey: Self.successKey) as? Date
-        status = UserDefaults.standard.string(forKey: Self.statusKey)
+        status = AutomaticSyncDisplayStatus.restore(UserDefaults.standard.object(forKey: Self.statusKey))
         if enabled { profile = try? AutomaticSyncVault.load() }
     }
 
@@ -137,6 +174,17 @@ final class AutomaticSync: ObservableObject {
         try AutomaticSyncVault.delete()
     }
 
+    /// Local configuration validity is not proof of a recipient connection or HealthKit authorization.
+    var hasValidLocalProfile: Bool {
+        guard enabled, let profile else { return false }
+        do {
+            try profile.validate()
+            return true
+        } catch {
+            return false
+        }
+    }
+
     private var nextAttempt: Date {
         guard let lastAttempt else { return .distantPast }
         let succeeded = lastSuccess.map { $0 >= lastAttempt } ?? false
@@ -154,7 +202,7 @@ final class AutomaticSync: ObservableObject {
             try BGTaskScheduler.shared.submit(request)
             scheduleWarning = nil
         } catch {
-            scheduleWarning = "Arka plan görevi planlanamadı; uygulama açıldığında yeniden denenecek."
+            scheduleWarning = String(localized: "Background refresh could not be scheduled. It will be retried when the app opens.")
         }
     }
 
@@ -164,13 +212,13 @@ final class AutomaticSync: ObservableObject {
         guard enabled, !running, !Task.isCancelled else { return }
         defer { schedule() }
         guard UIApplication.shared.isProtectedDataAvailable else {
-            status = "Cihaz kilitli; bir sonraki uygun çalışmada yeniden denenecek."
+            status = .deviceLocked
             return
         }
         do {
             guard let grant = try AutomaticSyncVault.load() else {
                 try disable()
-                status = "Otomatik aktarım iznini yeniden oluştur."
+                status = .grantRequired
                 return
             }
             profile = grant
@@ -190,7 +238,7 @@ final class AutomaticSync: ObservableObject {
             activeTask = nil
             running = false
         } catch {
-            status = "Otomatik aktarım ayarı okunamadı. Bağlantıyı kaldırıp yeniden oluştur."
+            status = .configurationUnreadable
         }
     }
 
@@ -203,15 +251,15 @@ final class AutomaticSync: ObservableObject {
             try Task.checkCancellation()
             // Never report a partial query as a complete automatic sync.
             guard export.readIssues?.isEmpty ?? true else {
-                setStatus("Bazı türler okunamadı; kısmi paket gönderilmedi. İzinleri kontrol et.")
+                setStatus(.partialRead)
                 return
             }
             guard !export.records.isEmpty else {
-                setStatus("Aktarılabilir kayıt yok; ölçüm veya okuma izni bulunmayabilir.")
+                setStatus(.noRecords)
                 return
             }
             guard UIApplication.shared.isProtectedDataAvailable else {
-                setStatus("Cihaz kilitlendi; aktarım ertelendi.")
+                setStatus(.deferredLocked)
                 return
             }
             _ = try await api.send(export, endpoint: grant.endpoint, token: grant.token, consent: true)
@@ -220,21 +268,25 @@ final class AutomaticSync: ObservableObject {
             let completedAt = Date()
             lastSuccess = completedAt
             defaults.set(completedAt, forKey: Self.successKey)
-            setStatus("Sunucu aktarımı kabul etti. Kayıtların işlenmesi alıcıya bağlıdır.")
+            setStatus(.acceptedByServer)
         } catch {
             guard enabled, profile?.id == grant.id else { return }
             if Task.isCancelled {
-                setStatus("Aktarım kesildi; sonraki çalışmada tekrar denenecek.")
+                setStatus(.interrupted)
             } else if case HealthBridgeError.httpError(let code) = error {
-                setStatus("Sunucu HTTP \(code) yanıtı verdi; son başarılı aktarım değişmedi.")
+                setStatus(.httpRejected(code))
             } else {
-                setStatus("Aktarım tamamlanamadı. İzinleri, bağlantıyı ve veri hacmini kontrol et.")
+                setStatus(.failed)
             }
         }
     }
 
-    private func setStatus(_ message: String) {
-        status = message
-        defaults.set(message, forKey: Self.statusKey)
+    private func setStatus(_ value: AutomaticSyncDisplayStatus) {
+        status = value
+        if let encoded = try? JSONEncoder().encode(value) {
+            defaults.set(encoded, forKey: Self.statusKey)
+        } else {
+            defaults.removeObject(forKey: Self.statusKey)
+        }
     }
 }

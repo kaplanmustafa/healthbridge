@@ -30,6 +30,7 @@ final class ExportViewModel: ObservableObject {
             if oldValue != token {
                 stopAutoSyncIfEnabled()
                 consent = false
+                apiStatus = nil
             }
         }
     }
@@ -104,7 +105,7 @@ final class ExportViewModel: ObservableObject {
             let verified = try EndpointValidator.healthUploadURL(from: endpoint)
             try TokenVault.save(token, endpoint: verified.absoluteString)
             UserDefaults.standard.set(verified.absoluteString, forKey: "healthbridge.endpoint")
-            alert = "Bağlantı ayarları kaydedildi. Henüz hiçbir sağlık kaydı gönderilmedi."
+            alert = String(localized: "Connection settings saved. This save did not send any health records.")
         } catch { alert = error.localizedDescription }
     }
 
@@ -124,7 +125,7 @@ final class ExportViewModel: ObservableObject {
 
     func stopAutomaticSync() {
         do { try autoSync.disable() }
-        catch { alert = "Otomatik aktarım devre dışı bırakıldı, ancak kayıtlı anahtar silinemedi. Tekrar kaldırmayı dene." }
+        catch { alert = String(localized: "Automatic transfer was disabled, but the saved token could not be deleted. Try removing it again.") }
     }
 
     func enableAutomaticSync(consent: Bool) async {
@@ -158,8 +159,14 @@ final class ExportViewModel: ObservableObject {
         apiStatus = nil
         defer { busy = false; consent = false }
         do {
-            let status = try await api.send(export, endpoint: endpoint, token: token, consent: consent)
-            apiStatus = "Sunucu aktarımı kabul etti • HTTP \(status) • \(export.records.count) kayıt"
+            let originalEndpoint = endpoint
+            let originalToken = token
+            let status = try await api.send(export, endpoint: originalEndpoint, token: originalToken, consent: consent)
+            // A response for invalidated settings must not appear as success for new settings.
+            guard consent, endpoint == originalEndpoint, token == originalToken,
+                  self.export?.exportedAt == export.exportedAt else { return }
+            apiStatus = String(localized: "The server accepted the transfer. Processing the records depends on the recipient.")
+                + " • HTTP " + String(status) + " • " + String(localized: "\(export.records.count) records")
         } catch { alert = error.localizedDescription }
     }
 }

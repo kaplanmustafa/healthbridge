@@ -10,79 +10,81 @@ struct PrivateConsentPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("ChatGPT bağlantısı • Sentetik test", systemImage: "lock.shield")
+            Label("ChatGPT connection · Synthetic test", systemImage: "lock.shield")
                 .font(.headline)
-            Text("Yerel sentetik prova. Hesap bağlanmaz, gerçek davet kodu kullanılmaz, sağlık verisi okunmaz veya gönderilmez.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Local synthetic rehearsal. No account is linked, no real invitation code is used, and health data is neither read nor sent.")
+                .font(.caption).foregroundStyle(HBDesign.secondaryText)
             switch flow.stage {
             case .idle, .expired:
                 if flow.stage == .expired {
-                    Text("Örnek oturumun süresi doldu. Yeni davet gerekli.")
+                    Text("The sample session expired. A new invitation is required.")
                         .font(.caption).foregroundStyle(.orange)
                 }
-                Button("Örnek cihaz daveti oluştur") {
+                Button("Generate sample device invitation") {
                     failed = false
                     flow.issue()
                 }.buttonStyle(.bordered)
             case .invited:
-                Text("Tek kullanımlık örnek davet hazır • 10 dakika geçerli.")
+                Text("One-time sample invitation ready. Valid for 10 minutes.")
                     .font(.subheadline)
-                Button("Örnek daveti kullan") { flow.redeem() }
+                Button("Redeem sample invitation") { flow.redeem() }
                     .buttonStyle(.borderedProminent)
+                    .tint(HBDesign.primaryAction)
             case .enrolled:
-                Label("Örnek cihaz oturumu hazır", systemImage: "iphone")
+                Label("Sample device session ready", systemImage: "iphone")
                     .font(.subheadline)
-                Text("Oturum yalnızca eşleştirme için geçerli; sağlık verisi okuma veya yükleme yetkisi yok.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("Örnek kimlik doğrulamasını simüle et") { flow.claim() }
+                Text("The session is for pairing only; it cannot read or upload health data.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Button("Simulate sample authentication") { flow.claim() }
                     .buttonStyle(.bordered)
             case .consenting:
-                Text("Örnek kimlik: ChatGPT test hesabı").font(.subheadline)
-                Text("Paylaşılmasına izin verilecek türler").font(.subheadline.bold())
+                Text("Sample identity: ChatGPT test account").font(.subheadline)
+                Text("Data types to authorize for sharing").font(.subheadline.bold())
                 ForEach(PrivateReadMetric.allCases) { metric in
-                    Toggle(metric.title, isOn: Binding(
+                    Toggle(metric.displayTitle, isOn: Binding(
                         get: { flow.draft.metrics.contains(metric) },
                         set: { flow.setMetric(metric, enabled: $0); failed = false }
                     ))
                 }
-                Picker("Veri aralığı", selection: Binding(
+                Picker("Lookback period", selection: Binding(
                     get: { flow.draft.rangeDays },
                     set: { flow.setRangeDays($0); failed = false }
                 )) {
                     ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                        Text("Son \(days) gün").tag(days)
+                        Text("\(days) days").tag(days)
                     }
                 }
-                Picker("İzin süresi", selection: Binding(
+                Picker("Permission duration", selection: Binding(
                     get: { flow.draft.expiryDays },
                     set: { flow.setExpiryDays($0); failed = false }
                 )) {
                     ForEach(PrivateReadConsentDraft.dayOptions, id: \.self) { days in
-                        Text("\(days) gün").tag(days)
+                        Text("\(days) days").tag(days)
                     }
                 }
-                Text("Veri aralığı onay anında sabitlenir. Süre bitince yeni onay gerekir.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Yalnızca seçili türler ve süre için örnek okuma iznini onaylıyorum.",
+                Text("The date range is fixed at confirmation. New approval is required when permission expires.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                Toggle("I approve sample read access only for the selected data types and duration.",
                        isOn: Binding(get: { flow.draft.accepted },
                                      set: { flow.setAccepted($0); failed = false }))
                     .disabled(!flow.draft.hasValidScope)
-                Button("Örnek izni onayla") {
+                Button("Approve sample permission") {
                     do { try flow.approve(); failed = false }
                     catch { failed = true }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(HBDesign.primaryAction)
                 .disabled(!flow.draft.canConfirm)
                 if failed {
-                    Text("Örnek izin doğrulanamadı. Seçimini ve onayını yenile.")
+                    Text("Sample permission could not be validated. Select and approve again.")
                         .font(.caption).foregroundStyle(.orange)
                 }
             case .approved:
-                Text("Yerel onay doğrulandı. Sunucuya izin gönderilmedi.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Local approval validated. No permission was sent to a server.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
             }
             if flow.stage != .idle && flow.stage != .expired {
-                Button(flow.stage == .approved ? "Örnek izni kaldır" : "İptal et",
+                Button(flow.stage == .approved ? String(localized: "Revoke sample permission") : String(localized: "Cancel"),
                        role: .destructive) { reset() }
                     .buttonStyle(.bordered)
             }

@@ -59,6 +59,9 @@ enum TokenVault {
     }
 
     static func load(endpoint: String) throws -> String {
+        // A local-only installation has no destination and must not access Keychain.
+        // Keep failures for configured destinations visible; never fall back to another credential.
+        guard !endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
         var query = base
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
