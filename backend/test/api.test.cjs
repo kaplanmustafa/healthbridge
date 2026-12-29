@@ -178,6 +178,49 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const hidden=await fetch(base+'/mcp/private',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       assert.equal(hidden.status,404);
     });
+    await t.test('concurrent owner confirmation is single-use and revocation wins the final state',async()=>{
+      // Fresh fictional owners avoid affecting the earlier A/B grants.
+      const C=await db.createUser(),D=await db.createUser();
+      const mc='Bearer '+C.token,md='Bearer '+D.token;
+      const cIdentity={...identity,subject:'synthetic-concurrent-confirmation'};
+      const dIdentity={...identity,subject:'synthetic-concurrent-other-owner'};
+      await grant(md,dIdentity);
+
+      const p=await pair(mc,cIdentity);
+      const duplicate=await Promise.allSettled([
+        consent.confirmPairing(mc,p.id,p.proof,approval),
+        consent.confirmPairing(mc,p.id,p.proof,approval)
+      ]);
+      const completed=duplicate.filter(r=>r.status==='fulfilled');
+      const rejected=duplicate.filter(r=>r.status==='rejected');
+      assert.equal(completed.length,1);
+      assert.deepEqual(completed[0].value,{granted:true});
+      assert.equal(rejected.length,1);
+      assert.equal(rejected[0].reason.getStatus(),403);
+      assert.equal((await consent.status(mc)).activeGrantCount,1);
+      assert.equal(await authorized(cIdentity),C.ownerId);
+
+      // Race a fresh approval against revocation. If confirmation acquires the
+      // owner lock first, revoke must remove its grant; if revoke acquires it
+      // first, confirmation must fail. Neither ordering may leave read access.
+      const pending=await pair(mc,cIdentity);
+      const [confirmed,revoked]=await Promise.allSettled([
+        consent.confirmPairing(mc,pending.id,pending.proof,approval),
+        consent.revokeAll(mc)
+      ]);
+      assert.equal(revoked.status,'fulfilled');
+      assert.deepEqual(revoked.value,{revoked:true});
+      if(confirmed.status==='fulfilled'){
+        assert.deepEqual(confirmed.value,{granted:true});
+      }else{
+        assert.equal(confirmed.reason.getStatus(),403);
+      }
+      assert.equal((await consent.status(mc)).activeGrantCount,0);
+      await assert.rejects(authorized(cIdentity),err=>err.getStatus()===403);
+      await assert.rejects(consent.confirmPairing(mc,pending.id,pending.proof,approval),err=>err.getStatus()===403);
+      assert.equal(await authorized(dIdentity),D.ownerId);
+      assert.equal((await consent.status(md)).activeGrantCount,1);
+    });
     const {PrivateHealthSummary}=require('../dist/private-health-summary');
     const privateSummary=new PrivateHealthSummary(db);
     await t.test('private summaries honor consent and isolate owners without disclosing raw records',async()=>{
@@ -458,6 +501,59 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal((await enrollment.status(my)).pendingPairingExpiresAt,null);
       assert.equal((await consent.status(mx)).activeGrantCount,0);
       await assert.rejects(actions.beginPairing(audience,xid,xs));
+
+      // Connect the signed-device pairing with the actual summary tool, using
+      // only fresh synthetic owners and an in-memory authenticated MCP transport.
+      // The VerifiedIdentity is a fixture, not a live OAuth authentication.
+      const linkedIdentity={...identity,subject:'synthetic-signed-device-X'};
+      const pending=success[0].value;
+      const xUpload=await issue(X,'upload',example.selectedMetrics);
+      const yUpload=await issue(Y,'upload',example.selectedMetrics);
+      const xFixture=clone(),yFixture=clone();
+      xFixture.records[0].value=17;
+      yFixture.records[0].value=89;
+      await req('POST','/v1/health/sync',xUpload.token,xFixture,201);
+      await req('POST','/v1/health/sync',yUpload.token,yFixture,201);
+      const {createPrivateSummaryMcpServer}=require('../dist/private-summary-mcp');
+      const {InMemoryTransport}=require('@modelcontextprotocol/sdk/inMemory.js');
+      const {Client:McpClient}=require('@modelcontextprotocol/sdk/client/index.js');
+      const server=createPrivateSummaryMcpServer(privateSummary,{
+        identity:linkedIdentity,challenge:'Bearer resource_metadata="https://example.test/metadata"'
+      });
+      const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+      const client=new McpClient({name:'synthetic-signed-device-test',version:'1.0.0'});
+      try{
+        await server.connect(serverTransport);
+        await client.connect(clientTransport);
+        const call=metrics=>client.callTool({name:'healthbridge_get_health_summary',arguments:{metrics,from,to}});
+        const denied=async metrics=>{
+          const result=await call(metrics);
+          assert.equal(result.isError,true);
+          assert.equal(result.structuredContent,undefined);
+          assert.deepEqual(result.content,[{type:'text',text:'No active consent for the requested metrics and range.'}]);
+        };
+        await denied(['steps']); // A signed device action alone never grants reads.
+        const claimed=await consent.claimPairing(linkedIdentity,pending.code);
+        assert.equal(claimed.id,pending.id);
+        await denied(['steps']); // A verified claimant still needs explicit owner approval.
+        await assert.rejects(consent.claimPairing({...linkedIdentity,subject:'second-claimant'},pending.code),
+          err=>err.getStatus()===403);
+        await assert.rejects(consent.confirmPairing(my,pending.id,claimed.proof,approval),err=>err.getStatus()===403);
+        await denied(['steps']);
+        assert.deepEqual(await consent.confirmPairing(mx,pending.id,claimed.proof,approval),{granted:true});
+        const result=await call(['steps']);
+        assert.notEqual(result.isError,true);
+        assert.equal(result.structuredContent.summaries[0].value,17); // Not Y's 89.
+        assert.equal(result.structuredContent.summaries[0].status,'recorded');
+        assert.ok(!JSON.stringify(result).includes(example.records[0].id));
+        await denied(['sleep']); // The same connection cannot broaden the approved scope.
+        await consent.revokeAll(mx);
+        await denied(['steps']);
+      }finally{
+        await client.close();
+        await server.close();
+      }
+      assert.equal((await consent.status(mx)).activeGrantCount,0);
       const expired=await actions.challenge(audience,xid);
       await db.pool.query("UPDATE hb_device_action_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1",[X.ownerId]);
       await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(expired))));
