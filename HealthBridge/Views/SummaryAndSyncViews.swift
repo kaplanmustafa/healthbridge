@@ -371,9 +371,13 @@ struct AutomaticSyncPanel: View {
 struct CloudPreviewPanel: View {
     @State private var token = ""
     @State private var accepted = false
-    @State private var running = false
+    @State private var operationID: UUID?
+    @State private var previewTask: Task<Void, Never>?
     @State private var result: String?
     @State private var succeeded = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var running: Bool { operationID != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -390,18 +394,11 @@ struct CloudPreviewPanel: View {
             Text(CloudPreviewClient.origin)
                 .font(.caption).foregroundStyle(HBDesign.secondaryText).textSelection(.enabled)
             Button {
-                running = true
-                result = nil
-                Task {
-                    defer { running = false }
-                    do {
-                        try await CloudPreviewClient().check()
-                        succeeded = true
-                        result = String(localized: "API and database are reachable. Synthetic preview only.")
-                    } catch {
-                        succeeded = false
-                        result = String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
-                    }
+                runPreview {
+                    try await CloudPreviewClient().check()
+                    return String(localized: "API and database are reachable. Synthetic preview only.")
+                } failure: { _ in
+                    String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
                 }
             } label: {
                 Label("Test cloud connection", systemImage: "checkmark.shield")
@@ -421,26 +418,19 @@ struct CloudPreviewPanel: View {
                     Toggle("I consent to sending these three synthetic records to the test server.", isOn: $accepted)
                         .font(.subheadline)
                     Button {
+                        guard scenePhase == .active, !running else { return }
                         let credential = token
                         let consent = accepted
                         token = ""
                         accepted = false
-                        running = true
-                        result = nil
-                        Task {
-                            defer { running = false }
-                            do {
-                                let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
-                                succeeded = true
-                                result = String(localized: "Synthetic records accepted") + ": " + count.formatted()
-                            } catch {
-                                succeeded = false
-                                if case HealthBridgeError.httpError(let code) = error {
-                                    result = String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
-                                } else {
-                                    result = String(localized: "Test failed. Check the connection and test token.")
-                                }
+                        runPreview {
+                            let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
+                            return String(localized: "Synthetic records accepted") + ": " + count.formatted()
+                        } failure: { error in
+                            if case HealthBridgeError.httpError(let code) = error {
+                                return String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
                             }
+                            return String(localized: "Test failed. Check the connection and test token.")
                         }
                     } label: {
                         Label("Send synthetic records", systemImage: "paperplane")
@@ -463,6 +453,51 @@ struct CloudPreviewPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .onChange(of: token) { _, _ in accepted = false }
-        .onDisappear { token = ""; accepted = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { resetPreview() }
+        }
+        .onDisappear { resetPreview() }
+    }
+
+    // Only the current screen's foreground attempt can publish a result.
+    private func runPreview(
+        operation: @escaping @MainActor () async throws -> String,
+        failure: @escaping @MainActor (Error) -> String
+    ) {
+        guard scenePhase == .active, !running else { return }
+        let id = UUID()
+        operationID = id
+        result = nil
+        succeeded = false
+        previewTask = Task { @MainActor in
+            defer {
+                if operationID == id {
+                    operationID = nil
+                    previewTask = nil
+                }
+            }
+            do {
+                let message = try await operation()
+                guard operationID == id, !Task.isCancelled else { return }
+                succeeded = true
+                result = message
+            } catch {
+                guard operationID == id, !Task.isCancelled else { return }
+                succeeded = false
+                result = failure(error)
+            }
+        }
+    }
+
+    private func resetPreview() {
+        // Invalidate before cancelling so a late completion cannot overwrite
+        // the next attempt or reintroduce a stale connection status.
+        operationID = nil
+        previewTask?.cancel()
+        previewTask = nil
+        token = ""
+        accepted = false
+        result = nil
+        succeeded = false
     }
 }
