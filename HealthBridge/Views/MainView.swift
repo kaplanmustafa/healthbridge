@@ -34,6 +34,16 @@ enum HBDesign {
     static let spacing: CGFloat = 16
     static let cardRadius: CGFloat = 20
 }
+/// Display-only filtering. Search terms never mutate export selections or permissions.
+enum MetricSearch {
+    static func matches(_ query: String, title: String, locale: Locale = .current) -> Bool {
+        query.split(whereSeparator: { $0.isWhitespace }).allSatisfy { term in
+            title.range(of: String(term), options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                        locale: locale) != nil
+        }
+    }
+}
+
 private let brand = HBDesign.brand
 
 @MainActor
@@ -204,7 +214,14 @@ private struct ExportScreen: View {
     @ObservedObject var model: ExportViewModel
     let openIntegration: () -> Void
     @State private var showEmptyMetrics = false
+    @State private var metricQuery = ""
+    @FocusState private var metricSearchFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
+
+    private var searchingMetrics: Bool {
+        !metricQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         ScrollView {
@@ -219,6 +236,7 @@ private struct ExportScreen: View {
             .frame(maxWidth: 650)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color(.systemGroupedBackground))
     }
 
@@ -283,23 +301,75 @@ private struct ExportScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 sectionTitle("Data types", icon: "heart.text.clipboard")
-                Button {
-                    model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
-                } label: {
-                    if model.selected.count == HealthMetric.available.count {
-                        Text("Clear")
-                    } else {
-                        HStack {
-                            Text("Select all")
-                            Text(HealthMetric.available.count, format: .number)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityHidden(true)
+                    TextField("Search data types", text: $metricQuery)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .focused($metricSearchFocused)
+                        .submitLabel(.search)
+                        .onSubmit { metricSearchFocused = false }
+                        .accessibilityIdentifier("hb.export.metricSearch")
+                    if !metricQuery.isEmpty {
+                        Button {
+                            metricQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(HBDesign.secondaryText)
+                                .frame(minWidth: 44, minHeight: 44)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                        .accessibilityIdentifier("hb.export.clearMetricSearch")
                     }
                 }
-                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                if searchingMetrics {
+                    Text("\(model.selected.count) data types selected")
+                        .font(.caption).foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityIdentifier("hb.export.filteredSelectionCount")
+                } else {
+                    Button {
+                        model.selected = model.selected.count == HealthMetric.available.count ? [] : Set(HealthMetric.available)
+                    } label: {
+                        if model.selected.count == HealthMetric.available.count {
+                            Text("Clear")
+                        } else {
+                            HStack {
+                                Text("Select all")
+                                Text(HealthMetric.available.count, format: .number)
+                            }
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
             }
-            ForEach(MetricGroup.allCases) { group in
-                MetricGroupView(group: group, model: model)
-                if group != MetricGroup.allCases.last { Divider() }
+            if searchingMetrics {
+                // No bulk selection while filtering: only visible, individually tapped
+                // metric toggles can change the selection. Hidden selections stay intact.
+                let matches = HealthMetric.available.filter {
+                    MetricSearch.matches(metricQuery, title: $0.displayTitle, locale: locale)
+                }
+                if matches.isEmpty {
+                    Text("No matching data types")
+                        .font(.subheadline).foregroundStyle(HBDesign.secondaryText)
+                        .accessibilityIdentifier("hb.export.noMatchingMetrics")
+                } else {
+                    ForEach(matches) { metric in
+                        MetricSelectionRow(metric: metric, model: model)
+                    }
+                }
+                Text("Search only filters the list; your other selections remain selected.")
+                    .font(.caption).foregroundStyle(HBDesign.secondaryText)
+            } else {
+                ForEach(MetricGroup.allCases) { group in
+                    MetricGroupView(group: group, model: model)
+                    if group != MetricGroup.allCases.last { Divider() }
+                }
             }
             Text("Read permission is requested only for selected types supported by your iOS version. Huawei and Xiaomi records are included only if they are available in Apple Health and readable within your selection. Select sensitive types, such as GPS routes and symptoms, only if you want to share them.")
                 .font(.caption).foregroundStyle(HBDesign.secondaryText)
@@ -407,6 +477,23 @@ private struct ExportScreen: View {
 }
 
 @MainActor
+private struct MetricSelectionRow: View {
+    let metric: HealthMetric
+    @ObservedObject var model: ExportViewModel
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { model.selected.contains(metric) },
+            set: { value in
+                if value { model.selected.insert(metric) }
+                else { model.selected.remove(metric) }
+            }
+        )) { Text(metric.displayTitle).font(.subheadline) }
+            .accessibilityIdentifier("hb.metric." + metric.rawValue)
+    }
+}
+
+@MainActor
 private struct MetricGroupView: View {
     let group: MetricGroup
     @ObservedObject var model: ExportViewModel
@@ -443,13 +530,7 @@ private struct MetricGroupView: View {
                 }
                 .font(.caption.weight(.medium))
                 ForEach(metrics) { metric in
-                    Toggle(isOn: Binding(
-                        get: { model.selected.contains(metric) },
-                        set: { value in
-                            if value { model.selected.insert(metric) }
-                            else { model.selected.remove(metric) }
-                        }
-                    )) { Text(metric.displayTitle).font(.subheadline) }
+                    MetricSelectionRow(metric: metric, model: model)
                 }
             }
         }
