@@ -4,14 +4,15 @@ HealthBridge, Apple HealthKit'ten kullanıcının seçtiği sağlık kayıtları
 
 ## Kullanılabilir sürüm ve bağlantı durumu
 
-- Son doğrulanan dahili TestFlight yüklemesi: **1.6 (13)**, 29 Aralık 2026 ([yükleme kaydı](https://github.com/kaplanmustafa/healthbridge/actions/runs/52533028546)). Bu kayıt Apple'a başarılı yüklemeyi doğrular; işlenme, bir test cihazına kurulum veya fiziksel HealthKit QA sonucu değildir. Yüklenen kaynak commit `6460941dc99b3ebd7f77cdfdb29d4083598e6c82` için [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820858) ve [Backend CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820817) başarılıdır.
+- Son doğrulanan dahili TestFlight yüklemesi: **1.6 (13)**, 29 Aralık 2026 ([yükleme kaydı](https://github.com/kaplanmustafa/healthbridge/actions/runs/52533028546)). App Store Connect'te aynı gün işlenmiş, dahili test grubuna dağıtılmış ve bir kayıtlı iPhone'da kurulmuş olarak doğrulandı. Kurulum kanıtı, gerçek HealthKit/OAuth işlevlerinin fiziksel QA sonucu değildir. Yüklenen kaynak commit `6460941dc99b3ebd7f77cdfdb29d4083598e6c82` için [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820858) ve [Backend CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820817) başarılıdır.
+- Yeni dahili Xcode yüklemeleri mevcut yetkili test hesabına otomatik dağıtılacak şekilde ayarlanmıştır. Yükleme workflow'u ve imzalama/CI kapıları değişmemiştir.
 - Ana sayfadan yerel sağlık özeti ve manuel CSV/JSON aktarımı kullanılabilir. Bağlantılar sekmesinde kullanıcı tarafından onaylanan genel HTTPS API aktarımı ve ayrı sentetik bulut önizlemesi bulunur.
 - ChatGPT önizlemesi yalnızca yapay örnek döndürür; kişisel Apple Sağlık verilerine otomatik erişim henüz etkin değildir. Bu iki akış aynı değildir. Ayrıntılar: [sentetik önizleme](docs/CHATGPT-PLUGIN.md), [özel gerçek veri koşulları](docs/PRIVATE-HEALTH-READ.md).
 
 ## Özellikler
 
 - 192 veri türüne kadar (iOS sürümüne bağlı): aktivite, kalp/solunum, uyku, vücut, beslenme, hareketlilik, işitme, testler, çevre, ruh hali, kişisel bakım, üreme sağlığı ve belirtiler.
-- Seçilebilir tarih aralığı ve veri kategorileri; 7/30/90 günlük kısayollar.
+- Seçilebilir tarih aralığı ve veri kategorileri; 7/30/90 günlük kısayollar. Ana daldaki sonraki sürüm için metrik arama, seçili ölçümleri değiştirmeden 10 dilde filtreleme sunar; bu iyileştirme 1.6 (13) yüklemesinden sonradır.
 - Apple Sağlık'taki kaynak adı ve kaynak bundle ID'si, benzersiz kayıt UUID'si, başlangıç/bitiş zamanı.
 - Okuma izinlerini sadece seçilen türler için isteme; Sağlık verisini değiştirmeme.
 - Kayıt sayısı ve seçilen her ölçüm için önizleme.
