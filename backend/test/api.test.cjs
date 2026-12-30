@@ -783,6 +783,10 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     await req('POST','/v1/private/pairing/proof-enrollment/redeem',null,{},404);
     await req('POST','/v1/private/pairing/proof-action/challenge',null,{},404);
     await req('POST','/v1/private/pairing/proof-action/begin',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/cancel-challenge',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/cancel',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/revoke-challenge',null,{},404);
+    await req('POST','/v1/private/pairing/proof-action/revoke',null,{},404);
     await req('POST','/v1/private/pairing/consent/status',manage,{},404);
     assert.equal((await fetch(base+'/mcp/private')).status,404);
     const {Client: MCPClient}=require('@modelcontextprotocol/sdk/client/index.js');
@@ -960,7 +964,7 @@ test('proof enrollment rehearsal configuration fails closed outside the dedicate
 test('local HTTP proof rehearsal requires owner invitation and signed one-time device actions without granting read access',async()=>{
   const {createApp}=require('../dist/main');
   const {Database}=require('../dist/db');
-  const {deviceProofTranscript,deviceActionTranscript}=require('../dist/private-device-proof');
+  const {deviceProofTranscript,deviceActionTranscript,deviceRestrictionTranscript}=require('../dist/private-device-proof');
   const {generateKeyPairSync,sign}=require('node:crypto');
   const resource='https://mcp.example.test/mcp/private';
   const updates={NODE_ENV:'test',HOST:'127.0.0.1',PORT:'3000',HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED:'true',
@@ -974,7 +978,8 @@ test('local HTTP proof rehearsal requires owner invitation and signed one-time d
     const jwk=publicKey.export({format:'jwk'});
     return {wire:Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]).toString('base64url'),
       sign:c=>sign('sha256',deviceProofTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url'),
-      signAction:c=>sign('sha256',deviceActionTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
+      signAction:c=>sign('sha256',deviceActionTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url'),
+      signRestriction:c=>sign('sha256',deviceRestrictionTranscript(c),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
   }
   try{
     const url=new URL(process.env.TEST_DATABASE_URL);
@@ -983,8 +988,8 @@ test('local HTTP proof rehearsal requires owner invitation and signed one-time d
     Object.assign(process.env,updates,{DATABASE_URL:process.env.TEST_DATABASE_URL,
       HEALTHBRIDGE_ENCRYPTION_KEY:randomBytes(32).toString('base64')});
     app=await createApp();await app.listen(0,'127.0.0.1');
-    const db=app.get(Database),owner=await db.createUser(),other=await db.createUser();
-    const base=await app.getUrl(),device=key(),wrong=key();
+    let db=app.get(Database),base=await app.getUrl();
+    const owner=await db.createUser(),other=await db.createUser(),device=key(),wrong=key();
     const req=async(action,token,body,status,headers={})=>{
       const r=await fetch(base+'/v1/private/pairing/'+action,{method:'POST',headers:{
         'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers
@@ -1043,6 +1048,52 @@ test('local HTTP proof rehearsal requires owner invitation and signed one-time d
     await req('enrollment/revoke',owner.token,{},201);
     await req(actionRoot+'begin',undefined,{...actionBody,signature:device.signAction(outstanding)},401);
     assert.equal((await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId])).rowCount,0);
+    // A fresh isolated app provides a new per-process rate-limit window.
+    // Keep the original assertions and guards above; exercise a new registration
+    // and the restriction HTTP contract without changing limiter thresholds.
+    await app.close();app=undefined;
+    app=await createApp();await app.listen(0,'127.0.0.1');
+    db=app.get(Database);base=await app.getUrl();
+    const nextInvite=await req(root+'issue',owner.token,{},201);
+    const nextBody={code:nextInvite.code,publicKey:device.wire};
+    const nextChallenge=await req(root+'challenge',undefined,nextBody,201);
+    const nextRegistration=await req(root+'redeem',undefined,{...nextBody,signature:device.sign(nextChallenge)},201);
+    const restrictionBody={deviceId:nextRegistration.deviceId};
+    const nextAction=await req(actionRoot+'challenge',undefined,restrictionBody,201);
+    const nextPending=await req(actionRoot+'begin',undefined,{...restrictionBody,signature:device.signAction(nextAction)},201);
+    assert.ok(nextPending.id);
+    const priorBegin=await req(actionRoot+'challenge',undefined,restrictionBody,201);
+    await req(actionRoot+'cancel-challenge',owner.token,restrictionBody,400);
+    await req(actionRoot+'cancel-challenge',undefined,{...restrictionBody,action:'consent.revoke'},400);
+    await req(actionRoot+'revoke-challenge',undefined,restrictionBody,403,{Origin:'https://evil.example'});
+    await req(actionRoot+'revoke-challenge',undefined,restrictionBody,403,{'X-Forwarded-For':'127.0.0.1'});
+    const cancellation=await req(actionRoot+'cancel-challenge',undefined,restrictionBody,201);
+    const revocation=await req(actionRoot+'revoke-challenge',undefined,restrictionBody,201);
+    assert.equal(cancellation.action,'pairing.cancel');
+    assert.equal(revocation.action,'consent.revoke');
+    assert.equal(cancellation.audience,resource);
+    assert.equal(revocation.deviceId,nextRegistration.deviceId);
+    assert.notEqual(cancellation.nonce,revocation.nonce);
+    assert.deepEqual(await req(actionRoot+'cancel-challenge',undefined,restrictionBody,201),cancellation);
+    const signedCancellation={...restrictionBody,signature:device.signRestriction(cancellation)};
+    const signedRevocation={...restrictionBody,signature:device.signRestriction(revocation)};
+    await req(actionRoot+'revoke',undefined,signedCancellation,401);
+    await req(actionRoot+'cancel',undefined,{...restrictionBody,signature:wrong.signRestriction(cancellation)},401);
+    await req(actionRoot+'cancel',owner.token,signedCancellation,400);
+    await req(actionRoot+'cancel',undefined,{...signedCancellation,ownerId:other.ownerId},400);
+    assert.deepEqual(await req(actionRoot+'cancel',undefined,signedCancellation,201),{cancelled:true});
+    await req(actionRoot+'cancel',undefined,signedCancellation,401);
+    await req(actionRoot+'begin',undefined,{...restrictionBody,signature:device.signAction(priorBegin)},401);
+    assert.equal((await req('enrollment/status',owner.token,{},201)).pendingPairingExpiresAt,null);
+    assert.deepEqual(await req(actionRoot+'revoke',undefined,signedRevocation,201),{revoked:true});
+    await req(actionRoot+'revoke',undefined,signedRevocation,401);
+    assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
+    // Disable rehearsal in a fresh process even with valid registration/proofs.
+    await app.close();app=undefined;
+    process.env.HEALTHBRIDGE_PRIVATE_PROOF_REHEARSAL_ENABLED='false';
+    app=await createApp();await app.listen(0,'127.0.0.1');base=await app.getUrl();
+    for(const [route,body] of [['cancel-challenge',restrictionBody],['revoke-challenge',restrictionBody],['cancel',signedCancellation],['revoke',signedRevocation]])
+      await req(actionRoot+route,undefined,body,404);
   }finally{
     if(app)await app.close();
     for(const k of keys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}
