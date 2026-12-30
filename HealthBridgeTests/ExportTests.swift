@@ -74,6 +74,65 @@ final class ExportTests: XCTestCase {
         if !SecureEnclave.isAvailable {
             XCTAssertThrowsError(try PrivateDeviceProofSigner.secureEnclave())
         }
+
+        // Exact enrollment wire contract using the same fictional key and challenge.
+        let wireKey = PrivateDeviceProofChallenge.base64URL(signer.publicKey)
+        let challengeBody = try signer.enrollmentChallengeBody(invitationCode: code, expectedAudience: audience)
+        XCTAssertEqual(try XCTUnwrap(JSONSerialization.jsonObject(with: challengeBody) as? [String: String]),
+                       ["code": code, "publicKey": wireKey])
+        XCTAssertThrowsError(try signer.enrollmentChallengeBody(invitationCode: code + "=", expectedAudience: audience))
+        XCTAssertThrowsError(try signer.enrollmentChallengeBody(invitationCode: code, expectedAudience: CloudPreviewClient.origin + "/mcp/private"))
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        let wire = try encoder.encode(challenge)
+        for input in [wire, try JSONEncoder().encode(challenge)] {
+            let redeem = try signer.enrollmentRedeemBody(challengeData: input,
+                invitationCode: code, expectedAudience: audience, now: now)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: redeem) as? [String: String])
+            XCTAssertEqual(Set(body.keys), Set(["code", "publicKey", "signature"]))
+            XCTAssertEqual(body["code"], code)
+            XCTAssertEqual(body["publicKey"], wireKey)
+            let proof = try P256.Signing.ECDSASignature(rawRepresentation:
+                PrivateDeviceProofChallenge.decode(try XCTUnwrap(body["signature"]), count: 64))
+            XCTAssertTrue(key.isValidSignature(proof, for: transcript))
+        }
+        XCTAssertThrowsError(try signer.enrollmentRedeemBody(challengeData: wire, invitationCode: wrongCode,
+            expectedAudience: audience, now: now))
+        XCTAssertThrowsError(try otherSigner.enrollmentRedeemBody(challengeData: wire, invitationCode: code,
+            expectedAudience: audience, now: now))
+        XCTAssertThrowsError(try signer.enrollmentRedeemBody(challengeData: wire, invitationCode: code,
+            expectedAudience: audience, now: now.addingTimeInterval(300)))
+        let malformed = try XCTUnwrap(String(data: wire, encoding: .utf8))
+        for input in [
+            "{" + "\"nonce\":\"" + challenge.nonce + "\"," + malformed.dropFirst(),
+            malformed.replacingOccurrences(of: "\"nonce\"", with: "\"\\u006eonce\""),
+            malformed.replacingOccurrences(of: "1700000300000", with: "1700000300000.0"),
+            String(malformed.dropLast()) + ",\"token\":\"fictional\"}",
+            malformed + "{}"
+        ] {
+            XCTAssertThrowsError(try signer.enrollmentRedeemBody(challengeData: Data(input.utf8),
+                invitationCode: code, expectedAudience: audience, now: now))
+        }
+        let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let receipt = #"{"deviceId":"\#(id)","registered":true}"#
+        XCTAssertEqual(try PrivateDeviceProofSigner.decodeEnrollmentReceiptDeviceId(Data(receipt.utf8)), id)
+        let reordered = #"{"registered":true,"deviceId":"\#(id)"}"#
+        XCTAssertEqual(try PrivateDeviceProofSigner.decodeEnrollmentReceiptDeviceId(Data(reordered.utf8)), id)
+        for invalid in [
+            receipt.replacingOccurrences(of: "true", with: "false"),
+            receipt.replacingOccurrences(of: "true", with: "\"true\""),
+            receipt.replacingOccurrences(of: id, with: id.uppercased()),
+            receipt.replacingOccurrences(of: id, with: "43fd21fa-4e08-1f0f-b814-c352e3f84b53"),
+            String(receipt.dropLast()) + ",\"registered\":true}",
+            String(receipt.dropLast()) + ",\"token\":\"fictional\"}",
+            #"{"deviceId":"\#(id)"}"#,
+            receipt + "{}"
+        ] {
+            XCTAssertThrowsError(try PrivateDeviceProofSigner.decodeEnrollmentReceiptDeviceId(Data(invalid.utf8)))
+        }
+        XCTAssertThrowsError(try PrivateDeviceProofSigner.decodeEnrollmentReceiptDeviceId(Data(repeating: 32, count: 4097)))
+
     }
     #endif
 

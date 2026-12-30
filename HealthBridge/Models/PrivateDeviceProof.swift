@@ -127,6 +127,108 @@ struct PrivateDeviceActionChallenge: Codable {
     }
 }
 
+// One bounded parser for the two synthetic proof challenge shapes and the
+// registration receipt. Only literal names, ASCII strings (slash escape
+// allowed in values), canonical nonnegative integers and literal true are
+// accepted. This prevents duplicate/unknown fields and parser ambiguity.
+fileprivate struct PrivateProofWireDecoder {
+    enum Kind { case string, timestamp, affirmative }
+    struct Fields {
+        var strings = [String: String]()
+        var expiresAt: Int64? = nil
+    }
+
+    let bytes: [UInt8]
+    var offset = 0
+
+    static func decode(_ data: Data, expected: [String: Kind]) throws -> Fields {
+        guard !data.isEmpty, data.count <= 4096 else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        var decoder = Self(bytes: Array(data))
+        return try decoder.decode(expected: expected)
+    }
+
+    mutating func skipWhitespace() {
+        while offset < bytes.count {
+            switch bytes[offset] {
+            case 9, 10, 13, 32: offset += 1
+            default: return
+            }
+        }
+    }
+
+    mutating func require(_ byte: UInt8) throws {
+        guard offset < bytes.count, bytes[offset] == byte else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        offset += 1
+    }
+
+    mutating func readString(allowEscapedSlash: Bool) throws -> String {
+        try require(34) // opening quote
+        var value = [UInt8]()
+        while offset < bytes.count {
+            let byte = bytes[offset]
+            offset += 1
+            switch byte {
+            case 34: return String(decoding: value, as: UTF8.self)
+            case 92: // escape
+                guard allowEscapedSlash, offset < bytes.count, bytes[offset] == 47 else {
+                    throw PrivateDeviceProofError.invalidChallenge
+                }
+                value.append(47)
+                offset += 1
+            case 32...126: value.append(byte)
+            default: throw PrivateDeviceProofError.invalidChallenge
+            }
+        }
+        throw PrivateDeviceProofError.invalidChallenge
+    }
+
+    mutating func readTimestamp() throws -> Int64 {
+        let start = offset
+        while offset < bytes.count, (48...57).contains(bytes[offset]) {
+            offset += 1
+        }
+        guard offset > start, offset - start == 1 || bytes[start] != 48,
+              let value = Int64(String(decoding: bytes[start..<offset], as: UTF8.self)) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        return value
+    }
+
+    private mutating func decode(expected: [String: Kind]) throws -> Fields {
+        var seen = Set<String>()
+        var fields = Fields()
+        skipWhitespace()
+        try require(123) // {
+        for index in 0..<expected.count {
+            skipWhitespace()
+            let key = try readString(allowEscapedSlash: false)
+            guard seen.insert(key).inserted, let kind = expected[key] else {
+                throw PrivateDeviceProofError.invalidChallenge
+            }
+            skipWhitespace()
+            try require(58) // :
+            skipWhitespace()
+            switch kind {
+            case .string:
+                fields.strings[key] = try readString(allowEscapedSlash: true)
+            case .timestamp:
+                fields.expiresAt = try readTimestamp()
+            case .affirmative:
+                for byte in [UInt8(116), 114, 117, 101] { try require(byte) } // true
+            }
+            skipWhitespace()
+            try require(index == expected.count - 1 ? 125 : 44)
+        }
+        skipWhitespace()
+        guard offset == bytes.count else { throw PrivateDeviceProofError.invalidChallenge }
+        return fields
+    }
+}
+
 /// A signing handle with no network or HealthKit access. The live factory uses
 /// Secure Enclave only, with user presence and a device passcode. Local persistence
 /// of a successfully registered identity is an explicit, separate operation.
@@ -181,6 +283,58 @@ struct PrivateDeviceProofSigner {
         let signature = try signBytes(transcript)
         guard signature.count == 64 else { throw PrivateDeviceProofError.invalidEncoding }
         return PrivateDeviceProofChallenge.base64URL(signature)
+    }
+
+    // Exact offline bodies for the loopback-only enrollment rehearsal. They
+    // do not select an endpoint, perform I/O, persist an identity or grant access.
+    private struct EnrollmentChallengeRequest: Encodable {
+        let code: String
+        let publicKey: String
+    }
+
+    private struct EnrollmentRedeemRequest: Encodable {
+        let code: String
+        let publicKey: String
+        let signature: String
+    }
+
+    func enrollmentChallengeBody(invitationCode: String, expectedAudience: String) throws -> Data {
+        try PrivateDeviceProofChallenge.validateAudience(expectedAudience, expectedAudience: expectedAudience)
+        _ = try PrivateDeviceProofChallenge.decode(invitationCode, count: 32)
+        return try JSONEncoder().encode(EnrollmentChallengeRequest(code: invitationCode,
+            publicKey: PrivateDeviceProofChallenge.base64URL(publicKey)))
+    }
+
+    func enrollmentRedeemBody(challengeData: Data, invitationCode: String,
+                              expectedAudience: String, now: Date = Date()) throws -> Data {
+        let fields = try PrivateProofWireDecoder.decode(challengeData, expected: [
+            "audience": .string, "nonce": .string, "invitationHash": .string,
+            "publicKeyHash": .string, "expiresAt": .timestamp
+        ])
+        guard let audience = fields.strings["audience"], let nonce = fields.strings["nonce"],
+              let invitationHash = fields.strings["invitationHash"],
+              let publicKeyHash = fields.strings["publicKeyHash"], let expiresAt = fields.expiresAt else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        let challenge = PrivateDeviceProofChallenge(audience: audience, nonce: nonce,
+            invitationHash: invitationHash, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
+        let signature = try sign(challenge: challenge, expectedAudience: expectedAudience,
+            invitationCode: invitationCode, now: now)
+        return try JSONEncoder().encode(EnrollmentRedeemRequest(code: invitationCode,
+            publicKey: PrivateDeviceProofChallenge.base64URL(publicKey), signature: signature))
+    }
+
+    /// Shape validation only. The caller must separately verify the trusted
+    /// server response/transport and current attempt before persisting a key.
+    static func decodeEnrollmentReceiptDeviceId(_ data: Data) throws -> String {
+        let fields = try PrivateProofWireDecoder.decode(data, expected: [
+            "deviceId": .string, "registered": .affirmative
+        ])
+        guard let deviceId = fields.strings["deviceId"],
+              PrivateDeviceProofChallenge.validDeviceId(deviceId) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        return deviceId
     }
 
     /// Uses the same key handle as enrollment; no identity/session token or
@@ -274,107 +428,22 @@ struct PrivateRegisteredDeviceIdentity {
         try JSONEncoder().encode(ChallengeRequest(deviceId: deviceId))
     }
 
-    // The server emits a flat, six-field JSON object with ASCII strings and a
-    // nonnegative integer timestamp. Parse that exact wire contract once,
-    // without regex backtracking or Foundation's duplicate-key normalization.
-    // Only slash escapes are accepted in values (JSONEncoder can emit \/).
-    // Member names are always literal. No caller-supplied transcript is trusted.
-    private struct PairingBeginChallengeDecoder {
-        let bytes: [UInt8]
-        var offset = 0
-
-        mutating func skipWhitespace() {
-            while offset < bytes.count {
-                switch bytes[offset] {
-                case 9, 10, 13, 32: offset += 1
-                default: return
-                }
-            }
-        }
-
-        mutating func require(_ byte: UInt8) throws {
-            guard offset < bytes.count, bytes[offset] == byte else {
-                throw PrivateDeviceProofError.invalidChallenge
-            }
-            offset += 1
-        }
-
-        mutating func readString(allowEscapedSlash: Bool) throws -> String {
-            try require(34) // opening quote
-            var value = [UInt8]()
-            while offset < bytes.count {
-                let byte = bytes[offset]
-                offset += 1
-                switch byte {
-                case 34: return String(decoding: value, as: UTF8.self)
-                case 92: // escape
-                    guard allowEscapedSlash, offset < bytes.count, bytes[offset] == 47 else {
-                        throw PrivateDeviceProofError.invalidChallenge
-                    }
-                    value.append(47)
-                    offset += 1
-                case 32...126: value.append(byte)
-                default: throw PrivateDeviceProofError.invalidChallenge
-                }
-            }
-            throw PrivateDeviceProofError.invalidChallenge
-        }
-
-        mutating func readTimestamp() throws -> Int64 {
-            let start = offset
-            while offset < bytes.count, (48...57).contains(bytes[offset]) {
-                offset += 1
-            }
-            guard offset > start, offset - start == 1 || bytes[start] != 48,
-                  let value = Int64(String(decoding: bytes[start..<offset], as: UTF8.self)) else {
-                throw PrivateDeviceProofError.invalidChallenge
-            }
-            return value
-        }
-
-        mutating func decode() throws -> PrivateDeviceActionChallenge {
-            var seen = Set<String>()
-            var fields = [String: String]()
-            var expiresAt: Int64?
-            skipWhitespace()
-            try require(123) // {
-            for fieldIndex in 0..<6 {
-                skipWhitespace()
-                let key = try readString(allowEscapedSlash: false)
-                guard seen.insert(key).inserted else { throw PrivateDeviceProofError.invalidChallenge }
-                skipWhitespace()
-                try require(58) // :
-                skipWhitespace()
-                switch key {
-                case "audience", "deviceId", "action", "nonce", "publicKeyHash":
-                    fields[key] = try readString(allowEscapedSlash: true)
-                case "expiresAt":
-                    expiresAt = try readTimestamp()
-                default: throw PrivateDeviceProofError.invalidChallenge
-                }
-                skipWhitespace()
-                try require(fieldIndex == 5 ? 125 : 44) // } or ,
-            }
-            skipWhitespace()
-            guard offset == bytes.count, let audience = fields["audience"],
-                  let deviceId = fields["deviceId"], let action = fields["action"],
-                  let nonce = fields["nonce"], let publicKeyHash = fields["publicKeyHash"],
-                  let expiresAt else { throw PrivateDeviceProofError.invalidChallenge }
-            return PrivateDeviceActionChallenge(audience: audience, deviceId: deviceId,
-                action: action, nonce: nonce, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
-        }
-    }
-
     /// Accept only the documented challenge fields and sign against the local
     /// registration. The response cannot supply a new device ID, key or audience.
     func pairingBeginBody(challengeData: Data, now: Date = Date()) throws -> Data {
-        guard !challengeData.isEmpty, challengeData.count <= 4096 else {
+        let fields = try PrivateProofWireDecoder.decode(challengeData, expected: [
+            "audience": .string, "deviceId": .string, "action": .string,
+            "nonce": .string, "publicKeyHash": .string, "expiresAt": .timestamp
+        ])
+        guard let audience = fields.strings["audience"], let deviceId = fields.strings["deviceId"],
+              let action = fields.strings["action"], let nonce = fields.strings["nonce"],
+              let publicKeyHash = fields.strings["publicKeyHash"], let expiresAt = fields.expiresAt else {
             throw PrivateDeviceProofError.invalidChallenge
         }
-        var decoder = PairingBeginChallengeDecoder(bytes: Array(challengeData))
-        let challenge = try decoder.decode()
+        let challenge = PrivateDeviceActionChallenge(audience: audience, deviceId: deviceId,
+            action: action, nonce: nonce, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
         let signature = try signPairingBegin(challenge: challenge, now: now)
-        return try JSONEncoder().encode(BeginRequest(deviceId: deviceId, signature: signature))
+        return try JSONEncoder().encode(BeginRequest(deviceId: self.deviceId, signature: signature))
     }
 }
 
