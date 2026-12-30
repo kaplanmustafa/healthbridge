@@ -127,7 +127,45 @@ struct PrivateDeviceActionChallenge: Codable {
     }
 }
 
-// One bounded parser for the two synthetic proof challenge shapes and the
+/// Restriction proofs have a separate signature domain from pairing.begin.
+/// The expected action is selected by the local caller, never by the wire.
+enum PrivateDeviceRestrictionAction: String {
+    case cancelPairing = "pairing.cancel"
+    case revokeConsent = "consent.revoke"
+}
+
+struct PrivateDeviceRestrictionChallenge: Codable {
+    static let maximumLifetimeMillis: Int64 = 60_000
+    let audience: String
+    let deviceId: String
+    let action: String
+    let nonce: String
+    let publicKeyHash: String
+    let expiresAt: Int64
+
+    func validatedTranscript(expectedAction: PrivateDeviceRestrictionAction,
+                             expectedAudience: String, registeredDeviceId: String,
+                             publicKey: Data, now: Date = Date()) throws -> Data {
+        try PrivateDeviceProofChallenge.validateAudience(audience, expectedAudience: expectedAudience)
+        try PrivateDeviceProofChallenge.validateExpiry(expiresAt, now: now,
+            maximumLifetimeMillis: Self.maximumLifetimeMillis)
+        guard action == expectedAction.rawValue, deviceId == registeredDeviceId,
+              PrivateDeviceProofChallenge.validDeviceId(deviceId) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        _ = try PrivateDeviceProofChallenge.decode(nonce, count: 32)
+        _ = try PrivateDeviceProofChallenge.decode(publicKeyHash, count: 32)
+        guard publicKey.count == 65, publicKey.first == 4,
+              (try? P256.Signing.PublicKey(x963Representation: publicKey)) != nil,
+              publicKeyHash == PrivateDeviceProofChallenge.hash(publicKey) else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        return Data(["healthbridge.private-device-restriction.v1", audience, deviceId, action,
+                     nonce, publicKeyHash, String(expiresAt)].joined(separator: "\n").utf8)
+    }
+}
+
+// One bounded parser for the synthetic proof challenge shapes and the
 // registration receipt. Only literal names, ASCII strings (slash escape
 // allowed in values), canonical nonnegative integers and literal true are
 // accepted. This prevents duplicate/unknown fields and parser ambiguity.
@@ -347,6 +385,18 @@ struct PrivateDeviceProofSigner {
         guard signature.count == 64 else { throw PrivateDeviceProofError.invalidEncoding }
         return PrivateDeviceProofChallenge.base64URL(signature)
     }
+
+    fileprivate func signRestriction(challenge: PrivateDeviceRestrictionChallenge,
+                                     expectedAction: PrivateDeviceRestrictionAction,
+                                     expectedAudience: String, registeredDeviceId: String,
+                                     now: Date) throws -> String {
+        let transcript = try challenge.validatedTranscript(expectedAction: expectedAction,
+            expectedAudience: expectedAudience, registeredDeviceId: registeredDeviceId,
+            publicKey: publicKey, now: now)
+        let signature = try signBytes(transcript)
+        guard signature.count == 64 else { throw PrivateDeviceProofError.invalidEncoding }
+        return PrivateDeviceProofChallenge.base64URL(signature)
+    }
 }
 
 enum PrivateDeviceIdentityError: Error {
@@ -443,6 +493,37 @@ struct PrivateRegisteredDeviceIdentity {
         let challenge = PrivateDeviceActionChallenge(audience: audience, deviceId: deviceId,
             action: action, nonce: nonce, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
         let signature = try signPairingBegin(challenge: challenge, now: now)
+        return try JSONEncoder().encode(BeginRequest(deviceId: self.deviceId, signature: signature))
+    }
+
+    /// Both restriction challenge routes accept only the locally registered ID.
+    func restrictionChallengeBody() throws -> Data {
+        try JSONEncoder().encode(ChallengeRequest(deviceId: deviceId))
+    }
+
+    func pairingCancelBody(challengeData: Data, now: Date = Date()) throws -> Data {
+        try restrictionBody(challengeData: challengeData, expectedAction: .cancelPairing, now: now)
+    }
+
+    func consentRevokeBody(challengeData: Data, now: Date = Date()) throws -> Data {
+        try restrictionBody(challengeData: challengeData, expectedAction: .revokeConsent, now: now)
+    }
+
+    private func restrictionBody(challengeData: Data, expectedAction: PrivateDeviceRestrictionAction,
+                                 now: Date) throws -> Data {
+        let fields = try PrivateProofWireDecoder.decode(challengeData, expected: [
+            "audience": .string, "deviceId": .string, "action": .string,
+            "nonce": .string, "publicKeyHash": .string, "expiresAt": .timestamp
+        ])
+        guard let audience = fields.strings["audience"], let deviceId = fields.strings["deviceId"],
+              let action = fields.strings["action"], let nonce = fields.strings["nonce"],
+              let publicKeyHash = fields.strings["publicKeyHash"], let expiresAt = fields.expiresAt else {
+            throw PrivateDeviceProofError.invalidChallenge
+        }
+        let challenge = PrivateDeviceRestrictionChallenge(audience: audience, deviceId: deviceId,
+            action: action, nonce: nonce, publicKeyHash: publicKeyHash, expiresAt: expiresAt)
+        let signature = try signer.signRestriction(challenge: challenge, expectedAction: expectedAction,
+            expectedAudience: self.audience, registeredDeviceId: self.deviceId, now: now)
         return try JSONEncoder().encode(BeginRequest(deviceId: self.deviceId, signature: signature))
     }
 }

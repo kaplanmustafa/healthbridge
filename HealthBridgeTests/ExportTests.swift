@@ -235,6 +235,81 @@ final class ExportTests: XCTestCase {
             audience: audience, signer: signer))
     }
 
+    func testRegisteredIdentitySignsOnlyExplicitRestrictionWireAction() throws {
+        let signer = PrivateDeviceProofSigner.synthetic()
+        let other = PrivateDeviceProofSigner.synthetic()
+        let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
+        let audience = "https://mcp.example.test/mcp/private"
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let nonce = PrivateDeviceProofChallenge.base64URL(Data(repeating: 9, count: 32))
+        let hash = PrivateDeviceProofChallenge.hash(signer.publicKey)
+        let expiry: Int64 = 1_700_000_060_000
+        let identity = try PrivateRegisteredDeviceIdentity.synthetic(deviceId: id, audience: audience, signer: signer)
+        let otherIdentity = try PrivateRegisteredDeviceIdentity.synthetic(deviceId: id, audience: audience, signer: other)
+        let key = try P256.Signing.PublicKey(x963Representation: signer.publicKey)
+        let request = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: identity.restrictionChallengeBody()) as? [String: String])
+        XCTAssertEqual(request, ["deviceId": id])
+
+        func wire(action: String) throws -> Data {
+            let value = PrivateDeviceRestrictionChallenge(audience: audience, deviceId: id,
+                action: action, nonce: nonce, publicKeyHash: hash, expiresAt: expiry)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            return try encoder.encode(value)
+        }
+        func transcript(action: String, domain: String = "healthbridge.private-device-restriction.v1") -> Data {
+            Data([domain, audience, id, action, nonce, hash, String(expiry)].joined(separator: "\n").utf8)
+        }
+
+        for action in ["pairing.cancel", "consent.revoke"] {
+            let data = try wire(action: action)
+            let body: Data
+            if action == "pairing.cancel" {
+                body = try identity.pairingCancelBody(challengeData: data, now: now)
+            } else {
+                body = try identity.consentRevokeBody(challengeData: data, now: now)
+            }
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
+            XCTAssertEqual(Set(object.keys), Set(["deviceId", "signature"]))
+            XCTAssertEqual(object["deviceId"], id)
+            let signature = try P256.Signing.ECDSASignature(rawRepresentation:
+                PrivateDeviceProofChallenge.decode(try XCTUnwrap(object["signature"]), count: 64))
+            XCTAssertTrue(key.isValidSignature(signature, for: transcript(action: action)))
+            XCTAssertFalse(key.isValidSignature(signature, for: transcript(action: action,
+                domain: "healthbridge.private-device-action.v1")))
+            let otherAction = action == "pairing.cancel" ? "consent.revoke" : "pairing.cancel"
+            XCTAssertFalse(key.isValidSignature(signature, for: transcript(action: otherAction)))
+            XCTAssertThrowsError(try identity.pairingBeginBody(challengeData: data, now: now))
+        }
+
+        let cancel = try wire(action: "pairing.cancel")
+        let revoke = try wire(action: "consent.revoke")
+        XCTAssertThrowsError(try identity.pairingCancelBody(challengeData: revoke, now: now))
+        XCTAssertThrowsError(try identity.consentRevokeBody(challengeData: cancel, now: now))
+        XCTAssertThrowsError(try identity.pairingCancelBody(challengeData: wire(action: "pairing.begin"), now: now))
+        XCTAssertThrowsError(try identity.consentRevokeBody(challengeData: wire(action: "pairing.confirm"), now: now))
+        XCTAssertThrowsError(try otherIdentity.pairingCancelBody(challengeData: cancel, now: now))
+        XCTAssertThrowsError(try identity.pairingCancelBody(challengeData: cancel, now: now.addingTimeInterval(60)))
+        XCTAssertThrowsError(try identity.pairingCancelBody(challengeData: cancel, now: now.addingTimeInterval(-1)))
+
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: cancel) as? [String: Any])
+        for (field, value) in [
+            ("deviceId", "e92d382f-601a-43b5-9c5d-f6ee22a614ac"),
+            ("audience", "https://other.example.test/mcp/private"),
+            ("nonce", "invalid"), ("publicKeyHash", PrivateDeviceProofChallenge.hash(other.publicKey)),
+            ("action", "consent.revoke"), ("expiresAt", String(expiry)), ("ownerId", "fictional")
+        ] {
+            var modified = original
+            modified[field] = value
+            XCTAssertThrowsError(try identity.pairingCancelBody(
+                challengeData: JSONSerialization.data(withJSONObject: modified), now: now), field)
+        }
+        let text = try XCTUnwrap(String(data: cancel, encoding: .utf8))
+        let duplicate = "{\"action\":\"pairing.cancel\"," + String(text.dropFirst())
+        XCTAssertThrowsError(try identity.pairingCancelBody(challengeData: Data(duplicate.utf8), now: now))
+    }
+
     func testRegisteredIdentityBuildsOnlyBoundPairingWireBodies() throws {
         let signer = PrivateDeviceProofSigner.synthetic()
         let id = "43fd21fa-4e08-4f0f-b814-c352e3f84b53"
