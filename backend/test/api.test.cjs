@@ -448,7 +448,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const {generateKeyPairSync,sign,randomUUID}=require('node:crypto');
       const {PrivateDeviceProofEnrollment}=require('../dist/private-device-proof-enrollment');
       const {PrivateDeviceActionAuthorization}=require('../dist/private-device-action-authorization');
-      const {deviceProofTranscript,deviceActionTranscript}=require('../dist/private-device-proof');
+      const {deviceProofTranscript,deviceActionTranscript,deviceRestrictionTranscript}=require('../dist/private-device-proof');
       const registration=new PrivateDeviceProofEnrollment(db),actions=new PrivateDeviceActionAuthorization(db);
       const audience='https://mcp.example.test/mcp/private';
       function key(){
@@ -533,6 +533,41 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
         assert.equal(result.structuredContent.summaries[0].status,'recorded');
         assert.ok(!JSON.stringify(result).includes(example.records[0].id));
         await denied(['sleep']); // The same connection cannot broaden the approved scope.
+
+        // A registered device can restrict access without a management bearer.
+        // The separate action-bound nonces never create a grant.
+        const yIdentity={...identity,subject:'synthetic-signed-device-Y'};
+        await grant(my,yIdentity);
+        const nextBegin=await actions.challenge(audience,xid);
+        await actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(nextBegin)));
+        const outstandingBegin=await actions.challenge(audience,xid);
+        const cancel=await actions.cancelChallenge(audience,xid);
+        const revoke=await actions.revokeChallenge(audience,xid);
+        assert.notEqual(cancel.nonce,revoke.nonce);
+        assert.deepEqual(await actions.cancelChallenge(audience,xid),cancel);
+        const cancelSig=k.sign(deviceRestrictionTranscript(cancel));
+        const revokeSig=k.sign(deviceRestrictionTranscript(revoke));
+        await assert.rejects(actions.revokeConsent(audience,xid,cancelSig),err=>err.getStatus()===401);
+        await assert.rejects(actions.cancelPairing(audience,xid,other.sign(deviceRestrictionTranscript(cancel))),err=>err.getStatus()===401);
+        const attempts=await Promise.allSettled([
+          actions.cancelPairing(audience,xid,cancelSig),actions.cancelPairing(audience,xid,cancelSig)]);
+        assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);
+        assert.deepEqual(attempts.find(x=>x.status==='fulfilled').value,{cancelled:true});
+        const rejected=attempts.find(x=>x.status==='rejected');
+        assert.equal(rejected.reason.getStatus(),401);
+        assert.equal((await enrollment.status(mx)).pendingPairingExpiresAt,null);
+        await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(outstandingBegin))));
+        assert.equal((await consent.status(mx)).activeGrantCount,1);
+        assert.equal((await call(['steps'])).structuredContent.summaries[0].value,17);
+        const yRevoke=await actions.revokeChallenge(audience,yid);
+        await assert.rejects(actions.revokeConsent(audience,yid,revokeSig),err=>err.getStatus()===401);
+        assert.deepEqual(await actions.revokeConsent(audience,xid,revokeSig),{revoked:true});
+        await assert.rejects(actions.revokeConsent(audience,xid,revokeSig),err=>err.getStatus()===401);
+        await denied(['steps']);
+        assert.equal(await authorized(yIdentity),Y.ownerId);
+        assert.equal((await privateSummary.read(yIdentity,['steps'],from,to)).summaries[0].value,89);
+        assert.deepEqual(await actions.revokeChallenge(audience,yid),yRevoke);
+        // Preserve the existing management revocation/idempotence assertion.
         await consent.revokeAll(mx);
         await denied(['steps']);
       }finally{
@@ -545,9 +580,16 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(expired))));
       const outstanding=await actions.challenge(audience,xid);
       assert.notEqual(outstanding.nonce,expired.nonce);
+      const expiredRestriction=await actions.revokeChallenge(audience,xid);
+      await db.pool.query("UPDATE hb_device_restriction_challenges SET expires_at=clock_timestamp()-interval '1 second' WHERE owner_id=$1 AND action='consent.revoke'",[X.ownerId]);
+      await assert.rejects(actions.revokeConsent(audience,xid,k.sign(deviceRestrictionTranscript(expiredRestriction))),err=>err.getStatus()===401);
+      const oldRestriction=await actions.revokeChallenge(audience,xid);
+      assert.notEqual(oldRestriction.nonce,expiredRestriction.nonce);
       const rotated=await register(X,replacement);
       assert.notEqual(rotated,xid);
       assert.equal((await rows(X)).rowCount,0);
+      assert.equal((await db.pool.query('SELECT nonce FROM hb_device_restriction_challenges WHERE owner_id=$1',[X.ownerId])).rowCount,0);
+      await assert.rejects(actions.revokeConsent(audience,xid,k.sign(deviceRestrictionTranscript(oldRestriction))));
       await assert.rejects(actions.challenge(audience,xid));
       await assert.rejects(actions.beginPairing(audience,xid,k.sign(deviceActionTranscript(outstanding))));
       assert.equal((await enrollment.status(mx)).pendingPairingExpiresAt,null);
@@ -559,6 +601,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       // Erasure cascades the action challenge with the registered key.
       await req('DELETE','/v1/health/records',Y.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
       assert.equal((await rows(Y)).rowCount,0);
+      assert.equal((await db.pool.query('SELECT nonce FROM hb_device_restriction_challenges WHERE owner_id=$1',[Y.ownerId])).rowCount,0);
       await assert.rejects(actions.beginPairing(audience,yid,ys));
       assert.equal((await consent.status(my)).activeGrantCount,0);
     });
@@ -762,14 +805,20 @@ test('public preview bootstrap, exact synthetic-fixture enforcement and restart 
     const {McpReadConsent}=require('../dist/mcp-read-consent');
     const consent=new McpReadConsent(app.get(Database));
     await assert.rejects(consent.beginPairing('Bearer '+manage),/unavailable in synthetic preview/);
-    const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name, to_regclass('hb_mcp_pairings') AS pairing, to_regclass('hb_device_proof_challenges') AS challenge, to_regclass('hb_registered_device_keys') AS device, to_regclass('hb_device_action_challenges') AS action_challenge");
+    const table=await app.get(Database).pool.query("SELECT to_regclass('hb_mcp_read_grants') AS name, to_regclass('hb_mcp_pairings') AS pairing, to_regclass('hb_device_proof_challenges') AS challenge, to_regclass('hb_registered_device_keys') AS device, to_regclass('hb_device_action_challenges') AS action_challenge, to_regclass('hb_device_restriction_challenges') AS restriction_challenge");
     assert.equal(table.rows[0].name,null);
     assert.equal(table.rows[0].pairing,null);
     assert.equal(table.rows[0].challenge,null);
     assert.equal(table.rows[0].device,null);
     assert.equal(table.rows[0].action_challenge,null);
+    assert.equal(table.rows[0].restriction_challenge,null);
     const {PrivateDeviceActionAuthorization}=require('../dist/private-device-action-authorization');
-    await assert.rejects(new PrivateDeviceActionAuthorization(app.get(Database)).challenge('https://mcp.example.test/mcp/private','invalid'),err=>err.getStatus()===403);
+    const previewActions=new PrivateDeviceActionAuthorization(app.get(Database));
+    await assert.rejects(previewActions.challenge('https://mcp.example.test/mcp/private','invalid'),err=>err.getStatus()===403);
+    await assert.rejects(previewActions.cancelChallenge('https://mcp.example.test/mcp/private','invalid'),err=>err.getStatus()===403);
+    await assert.rejects(previewActions.revokeChallenge('https://mcp.example.test/mcp/private','invalid'),err=>err.getStatus()===403);
+    await assert.rejects(previewActions.cancelPairing('https://mcp.example.test/mcp/private','invalid','invalid'),err=>err.getStatus()===403);
+    await assert.rejects(previewActions.revokeConsent('https://mcp.example.test/mcp/private','invalid','invalid'),err=>err.getStatus()===403);
     const {PrivateDeviceProofEnrollment}=require('../dist/private-device-proof-enrollment');
     await assert.rejects(new PrivateDeviceProofEnrollment(app.get(Database)).begin('https://mcp.example.test/mcp/private','invalid','invalid'),err=>err.getStatus()===403);
     const {PrivateDeviceEnrollment:PreviewEnrollment}=require('../dist/private-device-enrollment');

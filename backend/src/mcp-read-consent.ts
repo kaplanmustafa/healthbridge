@@ -89,6 +89,19 @@ export async function beginPairingForLockedOwner(c:PoolClient,owner:string){
   const {rows}=await c.query<{expires_at:Date}>("INSERT INTO hb_mcp_pairings(id,owner_id,code_hash,expires_at) VALUES($1,$2,$3,clock_timestamp()+interval '10 minutes') RETURNING expires_at",[id,owner,secretHash(code)]);
   return {id,code,expiresAt:rows[0].expires_at};
 }
+// Restriction helpers require the same owner lock used by confirmation/read.
+// Neither helper creates a grant or accepts a caller-provided owner on a route.
+export async function cancelPairingForLockedOwner(c:PoolClient,owner:string){
+  enabled();
+  await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[owner]);
+  return {cancelled:true};
+}
+export async function revokeAllForLockedOwner(c:PoolClient,owner:string){
+  enabled();
+  await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[owner]);
+  await c.query('UPDATE hb_mcp_read_grants SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE owner_id=$1',[owner]);
+  return {revoked:true};
+}
 export class McpReadConsent {
   constructor(private readonly db:Database){}
   // Internal only: proof of both identities must be established by trusted adapters.
@@ -136,8 +149,7 @@ export class McpReadConsent {
   async cancelPairing(managementAuth:unknown) {
     enabled();
     return authorizedPairing(this.db,managementAuth,async(c,g)=>{
-      await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
-      return {cancelled:true};
+      return cancelPairingForLockedOwner(c,g.owner_id);
     });
   }
   // Independent of device enrollment: a revoked device session does not remove a
@@ -155,9 +167,7 @@ export class McpReadConsent {
   async revokeAll(managementAuth:unknown) {
     enabled();
     return authorizedPairing(this.db,managementAuth,async(c,g)=>{
-      await c.query('DELETE FROM hb_mcp_pairings WHERE owner_id=$1',[g.owner_id]);
-      await c.query('UPDATE hb_mcp_read_grants SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE owner_id=$1',[g.owner_id]);
-      return {revoked:true};
+      return revokeAllForLockedOwner(c,g.owner_id);
     });
   }
   // Use callback inside the transaction to serialize reads with revocation/erasure.
