@@ -223,23 +223,23 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     });
     const {PrivateHealthSummary}=require('../dist/private-health-summary');
     const privateSummary=new PrivateHealthSummary(db);
+    const {createPrivateSummaryMcpServer}=require('../dist/private-summary-mcp');
+    const {InMemoryTransport}=require('@modelcontextprotocol/sdk/inMemory.js');
+    const {Client:McpClient}=require('@modelcontextprotocol/sdk/client/index.js');
+    async function withClient(id,run){
+      const server=createPrivateSummaryMcpServer(privateSummary,{identity:id,challenge:'Bearer resource_metadata="https://example.test/metadata"'});
+      const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+      const client=new McpClient({name:'synthetic-test',version:'1.0.0'});
+      try{
+        await server.connect(serverTransport);
+        await client.connect(clientTransport);
+        await run(client);
+      }finally{await client.close();await server.close();}
+    }
     await t.test('private summaries honor consent and isolate owners without disclosing raw records',async()=>{
       const bIdentity={...identity,subject:'synthetic-subject-B'};
       await grant(mb,bIdentity);
       const b=await privateSummary.read(bIdentity,['steps'],from,to);
-      const {createPrivateSummaryMcpServer}=require('../dist/private-summary-mcp');
-      const {InMemoryTransport}=require('@modelcontextprotocol/sdk/inMemory.js');
-      const {Client:McpClient}=require('@modelcontextprotocol/sdk/client/index.js');
-      async function withClient(id,run){
-        const server=createPrivateSummaryMcpServer(privateSummary,{identity:id,challenge:'Bearer resource_metadata="https://example.test/metadata"'});
-        const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
-        const client=new McpClient({name:'synthetic-test',version:'1.0.0'});
-        try{
-          await server.connect(serverTransport);
-          await client.connect(clientTransport);
-          await run(client);
-        }finally{await client.close();await server.close();}
-      }
       const args={metrics:['steps'],from,to};
       await withClient(undefined,async client=>{
         assert.equal((await client.listTools()).tools.length,1);
@@ -659,8 +659,21 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const activeDevice=await enrollment.redeem((await enrollment.issue(ma)).code);
       const unusedInvite=await enrollment.issue(ma);
       const outstanding=await pair();
-      const erased=await req('DELETE','/v1/health/records',A.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
-      assert.equal(erased.deleted,4);
+      // Keep an authenticated synthetic MCP client open across erasure.
+      // An existing connection must not retain a grant or a prior summary.
+      await withClient(identity,async client=>{
+        const args={metrics:['steps'],from,to};
+        const before=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.notEqual(before.isError,true);
+        assert.equal(before.structuredContent.summaries[0].metric,'steps');
+        assert.equal(before.structuredContent.summaries[0].status,'ambiguous');
+        const erased=await req('DELETE','/v1/health/records',A.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
+        assert.equal(erased.deleted,4);
+        const after=await client.callTool({name:'healthbridge_get_health_summary',arguments:args});
+        assert.equal(after.isError,true);
+        assert.equal(after.structuredContent,undefined);
+        assert.deepEqual(after.content,[{type:'text',text:'No active consent for the requested metrics and range.'}]);
+      });
       await assert.rejects(enrollment.redeem(unusedInvite.code));
       await assert.rejects(consent.beginPairing('Bearer '+activeDevice.token));
       await assert.rejects(privateSummary.read(identity,['steps'],from,to));
@@ -668,6 +681,11 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await assert.rejects(authorized());
       await req('POST','/v1/health/sync',uploadA.token,clone(),401);
       assert.equal((await req('GET',steps,readB.token,undefined,200)).records[0].value,42);
+      await withClient({...identity,subject:'synthetic-subject-B'},async client=>{
+        const response=await client.callTool({name:'healthbridge_get_health_summary',arguments:{metrics:['steps'],from,to}});
+        assert.notEqual(response.isError,true);
+        assert.equal(response.structuredContent.summaries[0].value,42);
+      });
       const r=await db.pool.query('SELECT count(*)::int AS count FROM hb_records WHERE owner_id=$1',[A.ownerId]);
       assert.equal(r.rows[0].count,0);
     });
