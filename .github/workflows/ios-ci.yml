@@ -49,11 +49,11 @@ jobs:
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
 
   navigation-ui:
-    # Keep the previously successful Xcode 26.3 / iOS 26.2 toolchain,
-    # but use standard macOS 15 Intel: ARM was cancelled before startup,
-    # and macOS 26 Intel with Xcode 26.6 repeatedly failed AX initialization.
+    # Diagnostic experiment: use the previously successful standard ARM
+    # runner with the same Xcode 26.3 / iOS 26.2 toolchain. Two consecutive
+    # Intel attempts failed before any test with XCTDaemon AX-load timeouts.
     # Preserve simulator isolation, test assertions and result artifacts.
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer

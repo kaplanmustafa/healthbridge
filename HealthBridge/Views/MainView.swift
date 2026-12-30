@@ -56,47 +56,25 @@ struct MainView: View {
 
     enum Tab {
         case export, integration, settings
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .export: "HealthBridge"
-            case .integration: "Connections"
-            case .settings: "Settings"
-            }
-        }
     }
 
-    // Keep a single navigation host across root tab transitions. On iOS 26
-    // the tab selection could update while the previous tab's navigation
-    // controller remained visible and XCTest never observed idle. Only Home
-    // has push destinations; tab switches return to the shared root.
+    // Only Home has push destinations. Keep the native tab host at the root
+    // and scope its navigation controller to Home so switching between
+    // Connections and Settings does not update a shared navigation title or
+    // transition a form inside that navigation controller.
     var body: some View {
-        NavigationStack(path: $path) {
-            TabView(selection: $tab) {
-                HomeScreen(model: model, openIntegration: openIntegration)
-                    .tabItem { Label("Home", systemImage: "house") }
-                    .tag(Tab.export)
+        TabView(selection: $tab) {
+            homeTab
+                .tabItem { Label("Home", systemImage: "house") }
+                .tag(Tab.export)
 
-                IntegrationScreen(model: model, openExport: { tab = .export })
-                    .tabItem { Label("Connections", systemImage: "link") }
-                    .tag(Tab.integration)
+            IntegrationScreen(model: model, openExport: { tab = .export })
+                .tabItem { Label("Connections", systemImage: "link") }
+                .tag(Tab.integration)
 
-                PrivacyScreen(model: model, appearance: $appearance)
-                    .tabItem { Label("Settings", systemImage: "gearshape") }
-                    .tag(Tab.settings)
-            }
-            .navigationTitle(tab.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: HomeRoute.self) { route in
-                switch route {
-                case .manualExport:
-                    ExportScreen(model: model, openIntegration: openIntegration)
-                        .navigationTitle("Manual export")
-                case .summary:
-                    SummaryScreen(model: model.summary)
-                        .navigationTitle("Health summary")
-                }
-            }
+            PrivacyScreen(model: model, appearance: $appearance)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
         .tint(brand)
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -131,6 +109,26 @@ struct MainView: View {
                     }
                     .allowsHitTesting(false)
             }
+        }
+    }
+
+    private var homeTab: some View {
+        NavigationStack(path: $path) {
+            HomeScreen(model: model, openIntegration: openIntegration)
+                .navigationTitle("HealthBridge")
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: HomeRoute.self) { route in
+                    switch route {
+                    case .manualExport:
+                        ExportScreen(model: model, openIntegration: openIntegration)
+                            .navigationTitle("Manual export")
+                            .toolbar(.hidden, for: .tabBar)
+                    case .summary:
+                        SummaryScreen(model: model.summary)
+                            .navigationTitle("Health summary")
+                            .toolbar(.hidden, for: .tabBar)
+                    }
+                }
         }
     }
 
