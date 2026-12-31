@@ -997,6 +997,28 @@ final class ExportTests: XCTestCase {
 
     func testCloudPreviewRequestsAreIsolated() throws {
         let token = "hb_" + String(repeating: "a", count: 43)
+        // Consent is tied to the exact transient credential, not a later view update.
+        var draft = SyntheticPreviewDraft()
+        draft.setAcceptance(true)
+        XCTAssertFalse(draft.canSend)
+        draft.replaceToken(token)
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.setAcceptance(true)
+        XCTAssertTrue(draft.canSend)
+        draft.replaceToken("hb_" + String(repeating: "b", count: 43))
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.replaceToken(token)
+        XCTAssertFalse(draft.canSend)
+        draft.setAcceptance(true)
+        draft.replaceToken(token) // A redundant binding callback is not an edit.
+        XCTAssertEqual(draft.takeAuthorizedToken(), token)
+        XCTAssertEqual(draft, SyntheticPreviewDraft())
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.replaceToken(token)
+        draft.setAcceptance(true)
+        draft = SyntheticPreviewDraft() // scene or view reset
+        XCTAssertNil(draft.takeAuthorizedToken())
+
         let health = CloudPreviewClient.healthRequest()
         XCTAssertEqual(health.url?.absoluteString, CloudPreviewClient.origin + "/healthz")
         XCTAssertEqual(health.httpMethod, "GET")

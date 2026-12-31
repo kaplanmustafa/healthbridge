@@ -369,11 +369,20 @@ struct AutomaticSyncPanel: View {
 
 @MainActor
 struct CloudPreviewPanel: View {
-    @State private var token = ""
-    @State private var accepted = false
-    @State private var running = false
+    @State private var draft = SyntheticPreviewDraft()
+    @State private var operationID: UUID?
+    @State private var previewTask: Task<Void, Never>?
     @State private var result: String?
     @State private var succeeded = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var running: Bool { operationID != nil }
+    private var tokenBinding: Binding<String> {
+        Binding(get: { draft.token }, set: { draft.replaceToken($0) })
+    }
+    private var acceptanceBinding: Binding<Bool> {
+        Binding(get: { draft.accepted }, set: { draft.setAcceptance($0) })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -390,18 +399,11 @@ struct CloudPreviewPanel: View {
             Text(CloudPreviewClient.origin)
                 .font(.caption).foregroundStyle(HBDesign.secondaryText).textSelection(.enabled)
             Button {
-                running = true
-                result = nil
-                Task {
-                    defer { running = false }
-                    do {
-                        try await CloudPreviewClient().check()
-                        succeeded = true
-                        result = String(localized: "API and database are reachable. Synthetic preview only.")
-                    } catch {
-                        succeeded = false
-                        result = String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
-                    }
+                runPreview {
+                    try await CloudPreviewClient().check()
+                    return String(localized: "API and database are reachable. Synthetic preview only.")
+                } failure: { _ in
+                    String(localized: "Connection could not be verified. The free server may be asleep; try again later.")
                 }
             } label: {
                 Label("Test cloud connection", systemImage: "checkmark.shield")
@@ -409,47 +411,38 @@ struct CloudPreviewPanel: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(HBDesign.primaryAction)
-            .disabled(running)
+            .disabled(running || scenePhase != .active)
             DisclosureGroup("Authorized sample data transfer") {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Only the three built-in synthetic records (steps, body fat and sleep) are sent. Do not use an admin token here; use an expiring upload token. The token is not saved.")
                         .font(.caption).foregroundStyle(HBDesign.secondaryText)
-                    SecureField("Synthetic test upload token", text: $token)
+                    SecureField("Synthetic test upload token", text: tokenBinding)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
-                    Toggle("I consent to sending these three synthetic records to the test server.", isOn: $accepted)
+                    Toggle("I consent to sending these three synthetic records to the test server.", isOn: acceptanceBinding)
                         .font(.subheadline)
+                        .disabled(draft.token.isEmpty)
                     Button {
-                        let credential = token
-                        let consent = accepted
-                        token = ""
-                        accepted = false
-                        running = true
-                        result = nil
-                        Task {
-                            defer { running = false }
-                            do {
-                                let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: consent)
-                                succeeded = true
-                                result = String(localized: "Synthetic records accepted") + ": " + count.formatted()
-                            } catch {
-                                succeeded = false
-                                if case HealthBridgeError.httpError(let code) = error {
-                                    result = String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
-                                } else {
-                                    result = String(localized: "Test failed. Check the connection and test token.")
-                                }
+                        guard scenePhase == .active, !running,
+                              let credential = draft.takeAuthorizedToken() else { return }
+                        runPreview {
+                            let count = try await CloudPreviewClient().sendSynthetic(token: credential, consent: true)
+                            return String(localized: "Synthetic records accepted") + ": " + count.formatted()
+                        } failure: { error in
+                            if case HealthBridgeError.httpError(let code) = error {
+                                return String(localized: "Test failed. Check the token's upload permission and expiry.") + " (HTTP " + String(code) + ")"
                             }
+                            return String(localized: "Test failed. Check the connection and test token.")
                         }
                     } label: {
                         Label("Send synthetic records", systemImage: "paperplane")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .disabled(running || !accepted || token.isEmpty)
+                    .disabled(running || !draft.canSend || scenePhase != .active)
                 }
-                .disabled(running)
+                .disabled(running || scenePhase != .active)
                 .padding(.top, 8)
             }
             if running { ProgressView("Waiting for server response…").font(.caption) }
@@ -462,7 +455,55 @@ struct CloudPreviewPanel: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-        .onChange(of: token) { _, _ in accepted = false }
-        .onDisappear { token = ""; accepted = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { resetPreview() }
+        }
+        .onDisappear { resetPreview() }
+    }
+
+    // Only the current screen's foreground attempt can publish a result.
+    private func runPreview(
+        operation: @escaping @MainActor () async throws -> String,
+        failure: @escaping @MainActor (Error) -> String
+    ) {
+        guard scenePhase == .active, !running else { return }
+        let id = UUID()
+        operationID = id
+        result = nil
+        succeeded = false
+        previewTask = Task { @MainActor in
+            defer {
+                if operationID == id {
+                    operationID = nil
+                    previewTask = nil
+                }
+            }
+            // A reset may have happened before this task got its first turn.
+            guard operationID == id, !Task.isCancelled else { return }
+            do {
+                let message = try await operation()
+                guard operationID == id, !Task.isCancelled else { return }
+                succeeded = true
+                result = message
+            } catch {
+                guard operationID == id, !Task.isCancelled else { return }
+                succeeded = false
+                result = failure(error)
+            }
+        }
+    }
+
+    private func resetPreview() {
+        // Invalidate before cancelling so a late completion cannot overwrite
+        // the next attempt or reintroduce a stale connection status.
+        // Ordinary tab navigation from an untouched panel is a no-op.
+        guard operationID != nil || previewTask != nil || draft != SyntheticPreviewDraft()
+                || result != nil || succeeded else { return }
+        operationID = nil
+        previewTask?.cancel()
+        previewTask = nil
+        draft = SyntheticPreviewDraft()
+        result = nil
+        succeeded = false
     }
 }
