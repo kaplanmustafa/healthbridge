@@ -75,7 +75,8 @@ export async function authorizedPairing<T>(db:Database,auth:unknown,action:(c:Po
 export class PrivateDeviceEnrollment {
   constructor(private readonly db:Database){}
   // Owner-management only: status is a snapshot, not a proof that a device is
-  // trusted. Do not return the invitation, token, hashes, owner or OAuth identity.
+  // trusted or reachable. Do not return the invitation, token, key/ID, hashes,
+  // owner or OAuth identity. A registered key's presence is display-only.
   async status(managementAuth:unknown){
     enabled();
     return this.db.authorized(managementAuth,'manage',async(c,g)=>{
@@ -83,6 +84,7 @@ export class PrivateDeviceEnrollment {
         invitationExpiresAt:Date|null;
         pairingSessionExpiresAt:Date|null;
         pendingPairingExpiresAt:Date|null;
+        hasRegisteredDeviceKey:boolean;
       }>(`SELECT
         (SELECT expires_at FROM hb_device_enrollment
           WHERE owner_id=$1 AND expires_at>statement_timestamp()) AS "invitationExpiresAt",
@@ -90,7 +92,9 @@ export class PrivateDeviceEnrollment {
           WHERE owner_id=$1 AND expires_at>statement_timestamp()) AS "pairingSessionExpiresAt",
         (SELECT max(expires_at) FROM hb_mcp_pairings
           WHERE owner_id=$1 AND expires_at>statement_timestamp()
-          AND consumed_at IS NULL AND cancelled_at IS NULL) AS "pendingPairingExpiresAt"`,[g.owner_id]);
+          AND consumed_at IS NULL AND cancelled_at IS NULL) AS "pendingPairingExpiresAt",
+        EXISTS(SELECT 1 FROM hb_registered_device_keys
+          WHERE owner_id=$1) AS "hasRegisteredDeviceKey"`,[g.owner_id]);
       return rows[0];
     });
   }
