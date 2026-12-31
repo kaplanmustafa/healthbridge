@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 import BackgroundTasks
 import Security
 import SwiftUI
@@ -132,8 +133,11 @@ struct AutomaticSyncAttempt: Equatable {
         guard let fields = saved as? [String: Any], fields.count == 2,
               let startedAt = fields["startedAt"] as? Date,
               startedAt.timeIntervalSinceReferenceDate.isFinite,
-              let succeeded = fields["succeeded"] as? Bool else { return nil }
-        return Self(startedAt: startedAt, succeeded: succeeded)
+              let outcome = fields["succeeded"] as? NSNumber,
+              CFGetTypeID(outcome) == CFBooleanGetTypeID() else { return nil }
+        // Foundation can bridge numeric 0/1 to Bool. Only a real property-list
+        // Boolean is an outcome; corrupt numeric values must not become success.
+        return Self(startedAt: startedAt, succeeded: outcome.boolValue)
     }
 
     static func restore(saved: Any?, lastAttempt: Date?, lastSuccess: Date?,

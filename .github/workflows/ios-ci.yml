@@ -48,6 +48,14 @@ jobs:
           set -o pipefail
           xcodebuild -project HealthBridge.xcodeproj -scheme HealthBridge -configuration Release -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/HealthBridgeReleaseDerivedData" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) HEALTHBRIDGE_INTERNAL_TESTFLIGHT' build
 
+      - name: Rehearse device archive without Apple signing credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d "$RUNNER_TEMP/healthbridge-archive-rehearsal.XXXXXX")"
+          trap 'rm -rf "$WORK"' EXIT
+          bash .github/scripts/archive-internal-testflight.sh "$WORK" "$GITHUB_RUN_NUMBER"
+
   navigation-ui:
     # Keep the previously successful Xcode 26.3 / iOS 26.2 toolchain,
     # but use standard macOS 15 Intel: ARM was cancelled before startup,
