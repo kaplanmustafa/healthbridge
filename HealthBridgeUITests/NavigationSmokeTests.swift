@@ -94,6 +94,7 @@ final class NavigationSmokeTests: XCTestCase {
         try openHomeLink(app, identifier: "hb.home.manualExport")
         try assertTitle(app, "hb.export.title", exportTitle)
         capture("\(prefix)-manual-export")
+        try verifyMetricSearch(app)
         let back = app.navigationBars.buttons.firstMatch
         guard back.waitForExistence(timeout: 5) else { XCTFail("Manual export back button missing"); return }
         back.tap()
@@ -101,6 +102,43 @@ final class NavigationSmokeTests: XCTestCase {
         try openHomeLink(app, identifier: "hb.home.summary")
         try assertTitle(app, "hb.summary.title", summaryTitle)
         capture("\(prefix)-summary")
+    }
+
+    /// Filtering must not change the preselected metrics or start a health read.
+    @MainActor
+    private func verifyMetricSearch(_ app: XCUIApplication) throws {
+        let field = app.textFields["hb.export.metricSearch"]
+        for _ in 0..<6 where !field.isHittable { app.swipeUp() }
+        guard field.exists, field.isHittable else { XCTFail("Metric search field missing"); return }
+        field.tap()
+        field.typeText("Steps")
+        let steps = app.switches["hb.metric.steps"]
+        XCTAssertTrue(steps.waitForExistence(timeout: 10))
+        XCTAssertEqual(steps.value as? String, "1")
+        XCTAssertFalse(app.switches["hb.metric.weight"].exists)
+        let count = app.staticTexts["hb.export.filteredSelectionCount"]
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        let originalCount = count.label
+
+        let clear = app.buttons["hb.export.clearMetricSearch"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.tap()
+        field.tap()
+        field.typeText("Weight")
+        let weight = app.switches["hb.metric.weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 10))
+        XCTAssertEqual(weight.value as? String, "1")
+        XCTAssertEqual(count.label, originalCount)
+        XCTAssertFalse(steps.exists)
+
+        clear.tap()
+        field.tap()
+        field.typeText("zzzzhbnomatch")
+        XCTAssertTrue(app.staticTexts["hb.export.noMatchingMetrics"].waitForExistence(timeout: 5))
+        XCTAssertEqual(count.label, originalCount)
+        clear.tap()
+        field.tap()
+        field.typeText("\n")
     }
 
     @MainActor
