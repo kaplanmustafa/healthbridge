@@ -369,6 +369,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const mx='Bearer '+X.token,my='Bearer '+Y.token,k=key(),other=key();
       const keys=owner=>db.pool.query('SELECT device_id,public_key FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId]);
       const challenges=owner=>db.pool.query('SELECT nonce FROM hb_device_proof_challenges WHERE owner_id=$1',[owner.ownerId]);
+      assert.equal((await enrollment.status(mx)).hasRegisteredDeviceKey,false);
       const legacy=await enrollment.issue(mx);
       await assert.rejects(proof.begin(audience,legacy.code,k.wire),err=>err.getStatus()===401);
       const session=await enrollment.redeem(legacy.code);
@@ -404,6 +405,14 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       assert.equal(success.length,1);
       assert.deepEqual(Object.keys(success[0].value).sort(),['deviceId','registered']);
       assert.deepEqual((await keys(X)).rows,[{device_id:success[0].value.deviceId,public_key:k.wire}]);
+      // Management can distinguish a completed key registration from an empty
+      // device state, without receiving the registered device ID or public key.
+      const verifiedStatus=await enrollment.status(mx);
+      assert.deepEqual(verifiedStatus,{invitationExpiresAt:null,pairingSessionExpiresAt:null,
+        pendingPairingExpiresAt:null,hasRegisteredDeviceKey:true});
+      assert.equal((await enrollment.status(my)).hasRegisteredDeviceKey,false);
+      assert.ok(!JSON.stringify(verifiedStatus).includes(success[0].value.deviceId));
+      assert.ok(!JSON.stringify(verifiedStatus).includes(k.wire));
       assert.equal((await challenges(X)).rowCount,0);
       await assert.rejects(proof.redeem(audience,invite.code,k.wire,signature));
       await assert.rejects(consent.beginPairing('Bearer '+session.token));
@@ -413,6 +422,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const duplicateChallenge=await proof.begin(audience,duplicate.code,k.wire);
       await assert.rejects(proof.redeem(audience,duplicate.code,k.wire,k.signature(duplicateChallenge)));
       assert.equal((await keys(Y)).rowCount,0);
+      assert.equal((await enrollment.status(my)).hasRegisteredDeviceKey,false);
       assert.equal((await challenges(Y)).rowCount,1); // rollback preserves challenge
       await assert.rejects(enrollment.issue(mx),err=>err.getStatus()===403);
       const next=await enrollment.issueProof(mx);
@@ -426,11 +436,13 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       const rotated=await proof.redeem(audience,next.code,other.wire,other.signature(rotation));
       assert.notEqual(rotated.deviceId,success[0].value.deviceId);
       assert.equal((await keys(X)).rows[0].public_key,other.wire);
+      assert.equal((await enrollment.status(mx)).hasRegisteredDeviceKey,true);
       const pending=await enrollment.issueProof(mx);
       await proof.begin(audience,pending.code,k.wire);
       await enrollment.revoke(mx);
       assert.equal((await keys(X)).rowCount,0);
       assert.equal((await challenges(X)).rowCount,0);
+      assert.equal((await enrollment.status(mx)).hasRegisteredDeviceKey,false);
       await assert.rejects(proof.begin(audience,pending.code,k.wire));
       // Revoking proof enrollment is an explicit owner reset; legacy is not
       // a fallback for a previously issued proof-only invitation.
@@ -439,10 +451,12 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
       await enrollment.revoke(mx);
       const yChallenge=await proof.begin(audience,duplicate.code,k.wire);
       await proof.redeem(audience,duplicate.code,k.wire,k.signature(yChallenge));
+      assert.equal((await enrollment.status(my)).hasRegisteredDeviceKey,true);
       await proof.begin(audience,(await enrollment.issueProof(my)).code,other.wire);
       await req('DELETE','/v1/health/records',Y.token,{confirm:'DELETE_ALL_HEALTH_DATA'},200);
       assert.equal((await keys(Y)).rowCount,0);
       assert.equal((await challenges(Y)).rowCount,0);
+      assert.equal((await enrollment.status(my)).hasRegisteredDeviceKey,false);
     });
     await t.test('registered-device action proof consumes one nonce atomically with pending pairing',async()=>{
       const {generateKeyPairSync,sign,randomUUID}=require('node:crypto');
@@ -649,7 +663,7 @@ test('PostgreSQL integration: owner and metric isolation, pagination, idempotenc
     await t.test('management status isolates owners, omits credentials and distinguishes device from read consent',async()=>{
       const C=await db.createUser(),D=await db.createUser();
       const mc='Bearer '+C.token,md='Bearer '+D.token;
-      const emptyDevice={invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null};
+      const emptyDevice={invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null,hasRegisteredDeviceKey:false};
       const emptyConsent={activeGrantCount:0,nextExpiryAt:null};
       assert.deepEqual(await enrollment.status(mc),emptyDevice);
       assert.deepEqual(await consent.status(mc),emptyConsent);
@@ -903,7 +917,7 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
     await req('enrollment/status',owner.token,{owner_id:owner.ownerId},400);
     await req('consent/status',owner.token,{},403,{Origin:'https://evil.example'});
     assert.deepEqual(await req('enrollment/status',owner.token,{},201),
-      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null,hasRegisteredDeviceKey:false});
     assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
     await req('begin',undefined,{},401);
     await req('begin',owner.token,{owner_id:owner.ownerId},400);
@@ -928,7 +942,7 @@ test('opt-in private pairing HTTP API requires management auth, rejects injected
     await req('begin',session.token,{},201);
     await req('enrollment/revoke',owner.token,{},201);
     assert.deepEqual(await req('enrollment/status',owner.token,{},201),
-      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null,hasRegisteredDeviceKey:false});
     await req('begin',session.token,{},401);
     await req('cancel',owner.token,{},201);
     await req('revoke',owner.token,{},201);
@@ -1037,12 +1051,14 @@ test('local HTTP proof rehearsal requires owner invitation and signed one-time d
     assert.deepEqual(Object.keys(pending).sort(),['code','expiresAt','id']);
     assert.equal(pending.code.length,43);
     await req(actionRoot+'begin',undefined,actionSigned,401);
-    assert.equal((await req('enrollment/status',owner.token,{},201)).pendingPairingExpiresAt,pending.expiresAt);
+    assert.deepEqual(await req('enrollment/status',owner.token,{},201),
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:pending.expiresAt,
+        hasRegisteredDeviceKey:true});
     const outstanding=await req(actionRoot+'challenge',undefined,actionBody,201);
     assert.notEqual(outstanding.nonce,action.nonce);
     assert.deepEqual(await req('consent/status',owner.token,{},201),{activeGrantCount:0,nextExpiryAt:null});
     assert.deepEqual(await req('enrollment/status',other.token,{},201),
-      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null});
+      {invitationExpiresAt:null,pairingSessionExpiresAt:null,pendingPairingExpiresAt:null,hasRegisteredDeviceKey:false});
     const stored=await db.pool.query('SELECT device_id FROM hb_registered_device_keys WHERE owner_id=$1',[owner.ownerId]);
     assert.deepEqual(stored.rows,[{device_id:registration.deviceId}]);
     await req('enrollment/revoke',owner.token,{},201);
