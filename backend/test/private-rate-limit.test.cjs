@@ -53,7 +53,7 @@ test('route aliases cannot bypass the tighter limit and unknown paths share the 
 
 test('proof rehearsal routes each have an eight-request budget',()=>{
   const root='/v1/private/pairing/';
-  for(const route of ['proof-enrollment/issue','proof-enrollment/challenge','proof-enrollment/redeem','proof-action/challenge','proof-action/begin']){
+  for(const route of ['proof-enrollment/issue','proof-enrollment/challenge','proof-enrollment/redeem','proof-action/challenge','proof-action/begin','proof-action/cancel-challenge','proof-action/cancel','proof-action/revoke-challenge','proof-action/revoke']){
     const limit=createPrivateLimiter();
     for(let i=0;i<8;i++)assert.equal(limit(root+route,0),undefined);
     assert.equal(limit((root+route).toUpperCase()+'/',0),60);
