@@ -1137,6 +1137,77 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: false), 3600)
     }
 
+    func testAutomaticSyncRetryUsesLatestAttemptOutcomeRatherThanOlderSuccess() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        // A previous successful transfer can have a later timestamp after the
+        // system clock moves backwards. The latest failed attempt still retries in one hour.
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: false, now: now),
+                       attempt.addingTimeInterval(3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: true, now: now),
+                       attempt.addingTimeInterval(6 * 3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: nil, succeeded: false, now: now), .distantPast)
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: now.addingTimeInterval(60),
+                                                        succeeded: true, now: now), .distantPast)
+    }
+
+    func testAutomaticSyncAttemptSnapshotMigrationAndConflictHandling() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        let success = now.addingTimeInterval(-300)
+        let migrated = AutomaticSyncAttempt.restore(
+            saved: nil, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now)
+        XCTAssertEqual(migrated, AutomaticSyncAttempt(startedAt: attempt, succeeded: true))
+        let unsuccessfulStatuses: [AutomaticSyncDisplayStatus?] = [
+            .failed, .interrupted, .httpRejected(503), .partialRead, .noRecords, nil
+        ]
+        for status in unsuccessfulStatuses {
+            XCTAssertEqual(AutomaticSyncAttempt.restore(
+                saved: nil, lastAttempt: attempt, lastSuccess: success, status: status, now: now),
+                           AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        }
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: now.addingTimeInterval(60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: attempt.addingTimeInterval(-60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertNil(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: nil,
+            lastSuccess: success, status: .acceptedByServer, now: now))
+
+        // A stored timestamp/outcome pair is authoritative even if the two
+        // old diagnostic dates were interrupted or the clock moved backwards.
+        let latest = AutomaticSyncAttempt(startedAt: attempt.addingTimeInterval(30), succeeded: false)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(latest.persisted), latest)
+        let encoded = try PropertyListSerialization.data(fromPropertyList: latest.persisted,
+            format: .binary, options: 0)
+        let decoded = try PropertyListSerialization.propertyList(from: encoded, options: [], format: nil)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(decoded), latest)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: latest.persisted,
+            lastAttempt: now, lastSuccess: success, status: .acceptedByServer, now: now), latest)
+        let accepted = AutomaticSyncAttempt(startedAt: attempt, succeeded: true)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: accepted.persisted,
+            lastAttempt: nil, lastSuccess: nil, status: .deviceLocked, now: now), accepted)
+
+        // Incomplete/corrupt snapshot is never interpreted as a new success.
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: ["startedAt": attempt],
+            lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now),
+                       AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        XCTAssertNil(AutomaticSyncAttempt.decode(["startedAt": "not a date", "succeeded": true]))
+        // Numeric property-list values are not Boolean outcomes, even when
+        // Foundation would bridge 0 or 1 to Bool.
+        for numeric in [NSNumber(value: 0), NSNumber(value: 1), NSNumber(value: 1.0)] {
+            let malformed: [String: Any] = ["startedAt": attempt, "succeeded": numeric]
+            let bytes = try PropertyListSerialization.data(fromPropertyList: malformed,
+                format: .binary, options: 0)
+            let saved = try PropertyListSerialization.propertyList(from: bytes, options: [], format: nil)
+            XCTAssertNil(AutomaticSyncAttempt.decode(saved))
+            XCTAssertEqual(AutomaticSyncAttempt.restore(saved: saved,
+                lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now),
+                           AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        }
+        let validTrue: [String: Any] = ["startedAt": attempt, "succeeded": NSNumber(value: true)]
+        XCTAssertEqual(AutomaticSyncAttempt.decode(validTrue), accepted)
+    }
+
     func testSummaryPeriodsUseLocalCalendarDaysThroughNow() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
