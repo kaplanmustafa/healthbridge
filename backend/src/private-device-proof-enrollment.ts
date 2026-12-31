@@ -86,6 +86,7 @@ export class PrivateDeviceProofEnrollment {
         if(used.rowCount!==1||consumed.rowCount!==1)throw new UnauthorizedException();
         // A verified replacement must invalidate any outstanding action proof.
         await c.query('DELETE FROM hb_device_action_challenges WHERE owner_id=$1',[invite.owner]);
+        await c.query('DELETE FROM hb_device_restriction_challenges WHERE owner_id=$1',[invite.owner]);
         const deviceId=randomUUID();
         await c.query(`INSERT INTO hb_registered_device_keys(owner_id,device_id,public_key,public_key_hash)
           VALUES($1,$2,$3,$4) ON CONFLICT(owner_id) DO UPDATE SET device_id=EXCLUDED.device_id,

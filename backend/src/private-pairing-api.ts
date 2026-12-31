@@ -68,6 +68,34 @@ export class PrivatePairingApi{
     const b=exactBody(body,['deviceId','signature']);
     return this.deviceActions.beginPairing(this.cfg!.resource,b.deviceId,b.signature);
   }
+  @Post('proof-action/cancel-challenge')
+  challengeProofCancel(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId']);
+    return this.deviceActions.cancelChallenge(this.cfg!.resource,b.deviceId);
+  }
+  @Post('proof-action/cancel')
+  cancelProofAction(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId','signature']);
+    return this.deviceActions.cancelPairing(this.cfg!.resource,b.deviceId,b.signature);
+  }
+  @Post('proof-action/revoke-challenge')
+  challengeProofRevoke(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId']);
+    return this.deviceActions.revokeChallenge(this.cfg!.resource,b.deviceId);
+  }
+  @Post('proof-action/revoke')
+  revokeProofAction(@Req() req:Request,@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
+    this.checkProofRehearsal(req,origin,ct);
+    if(auth!==undefined)throw new BadRequestException('Unexpected authorization');
+    const b=exactBody(body,['deviceId','signature']);
+    return this.deviceActions.revokeConsent(this.cfg!.resource,b.deviceId,b.signature);
+  }
   @Post('enrollment/status')
   enrollmentStatus(@Headers('authorization') auth:unknown,@Headers('origin') origin:unknown,@Headers('content-type') ct:unknown,@Body() body:unknown){
     this.check(origin,ct);exactBody(body,[]);return this.enrollment.status(auth);
