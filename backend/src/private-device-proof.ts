@@ -155,3 +155,53 @@ export function verifyDeviceActionProof(challenge:DeviceActionChallenge,expected
     return verify('sha256',deviceActionTranscript(challenge),{key:device.key,dsaEncoding:'ieee-p1363'},decode(signature,64));
   }catch{return false;}
 }
+
+/**
+ * Separate, empty-body proofs for restriction-only operations. They cannot
+ * begin a pairing or grant access. A distinct domain prevents reuse of an
+ * existing pairing.begin signature. The expected action is selected by a
+ * trusted internal caller, never taken from a client-supplied challenge.
+ */
+export type DeviceRestrictionAction='pairing.cancel'|'consent.revoke';
+const restrictionDomain='healthbridge.private-device-restriction.v1';
+export type DeviceRestrictionChallenge=Readonly<{
+  audience:string;deviceId:string;action:DeviceRestrictionAction;
+  nonce:string;publicKeyHash:string;expiresAt:number;
+}>;
+function restrictionAction(value:unknown):DeviceRestrictionAction{
+  if(value!=='pairing.cancel'&&value!=='consent.revoke')throw new Error('Invalid device restriction proof');
+  return value;
+}
+export function createDeviceRestrictionChallenge(expectedAudience:string,registeredDeviceId:unknown,
+  registeredPublicKey:unknown,expectedAction:DeviceRestrictionAction,now=Date.now()):DeviceRestrictionChallenge{
+  if(!time(now)||!time(now+DEVICE_ACTION_PROOF_TTL_MS))throw new Error('Invalid device restriction proof');
+  return {audience:audience(expectedAudience),deviceId:registeredId(registeredDeviceId),
+    action:restrictionAction(expectedAction),nonce:randomBytes(32).toString('base64url'),
+    publicKeyHash:deviceKey(registeredPublicKey).hash.toString('base64url'),
+    expiresAt:now+DEVICE_ACTION_PROOF_TTL_MS};
+}
+export function deviceRestrictionTranscript(challenge:DeviceRestrictionChallenge):Buffer{
+  audience(challenge.audience);
+  registeredId(challenge.deviceId);
+  restrictionAction(challenge.action);
+  if(!time(challenge.expiresAt))throw new Error('Invalid device restriction proof');
+  decode(challenge.nonce,32);
+  decode(challenge.publicKeyHash,32);
+  return Buffer.from([restrictionDomain,challenge.audience,challenge.deviceId,challenge.action,
+    challenge.nonce,challenge.publicKeyHash,String(challenge.expiresAt)].join('\n'),'utf8');
+}
+// The caller must load the server-retained nonce, lock/recheck the owning
+// registration and consume the nonce atomically with the selected restriction.
+export function verifyDeviceRestrictionProof(challenge:DeviceRestrictionChallenge,expectedAudience:string,
+  registeredDeviceId:unknown,registeredPublicKey:unknown,expectedAction:DeviceRestrictionAction,
+  signature:unknown,now=Date.now()):boolean{
+  try{
+    if(!time(now)||!time(challenge.expiresAt)||challenge.expiresAt<=now||
+      challenge.expiresAt-now>DEVICE_ACTION_PROOF_TTL_MS||challenge.audience!==audience(expectedAudience)||
+      challenge.deviceId!==registeredId(registeredDeviceId)||challenge.action!==restrictionAction(expectedAction))return false;
+    const device=deviceKey(registeredPublicKey);
+    if(!timingSafeEqual(decode(challenge.publicKeyHash,32),device.hash))return false;
+    return verify('sha256',deviceRestrictionTranscript(challenge),
+      {key:device.key,dsaEncoding:'ieee-p1363'},decode(signature,64));
+  }catch{return false;}
+}

@@ -9,6 +9,10 @@ const routeLimits: Readonly<Record<string,number>> = Object.freeze({
   '/v1/private/pairing/proof-enrollment/redeem': 8,
   '/v1/private/pairing/proof-action/challenge': 8,
   '/v1/private/pairing/proof-action/begin': 8,
+  '/v1/private/pairing/proof-action/cancel-challenge': 8,
+  '/v1/private/pairing/proof-action/cancel': 8,
+  '/v1/private/pairing/proof-action/revoke-challenge': 8,
+  '/v1/private/pairing/proof-action/revoke': 8,
   '/v1/private/pairing/claim': 8,
   '/v1/private/pairing/confirm': 8,
 });
