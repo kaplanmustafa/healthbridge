@@ -2,16 +2,16 @@
 
 Depo: https://github.com/kaplanmustafa/healthbridge
 
-GitHub Actions'taki `iOS CI` workflow'u standart macOS runner ile simulator derleme ve test yapar. TestFlight workflow'u ise ayrı ve yalnızca manuel olarak ve ana dalda çalışır. App Store incelemesine göndermez; yalnızca internal TestFlight yüklemesi yapmayı amaçlar.
+GitHub Actions'taki `iOS CI` workflow'u standart macOS runner ile simulator derleme ve test yapar. TestFlight yükleme workflow'u ayrı olarak yalnızca manuel ve ana dalda çalışır. Apple tarafındaki yükleme sonrası dahili grup dağıtımı otomatiktir. App Store incelemesine göndermez; yalnızca internal TestFlight yüklemesi yapar.
 
 ## Mevcut durum
 
-- [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/45880654306) başarılı: 7/7 XCTest.
+- Son doğrulanan sürüm 1.6 (build 13), 29 Aralık 2026. [Internal yükleme](https://github.com/kaplanmustafa/healthbridge/actions/runs/52533028546), kaynak commit için [iOS CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820858) ve [Backend CI](https://github.com/kaplanmustafa/healthbridge/actions/runs/52503820817) başarılı. App Store Connect aynı build için Testing ve kayıtlı iPhone'da Installed durumunu gösterdi; işlevsel HealthKit/OAuth cihaz QA'sı ayrı doğrulanmalıdır.
 - [Internal TestFlight workflow](https://github.com/kaplanmustafa/healthbridge/actions/workflows/testflight.yml) oluşturuldu.
 - [GitHub testflight environment](https://github.com/kaplanmustafa/healthbridge/settings/environments/28682416531/edit) oluşturuldu; yalnızca main dalına açık.
-- Apple oturumu açılamadığı için App ID, App Store Connect kaydı, imzalama secret'ları ve cihaz kurulumu bekliyor.
+- App ID, uygulama kaydı ve dahili yükleme hattı hazır. 29 Aralık 2026'da `HealthBridge Internal Auto` grubu oluşturuldu ve sadece mevcut test hesabı eklendi. App Store Connect grup ayarları `Automatic for Xcode Builds` olarak doğrulandı; eski manuel grup korundu. Diğer uygulamalara veya harici test gruplarına değişiklik yapılmadı.
 
-## Apple tarafı (hesap sahibi)
+## Apple tarafı (ilk kurulum / hesap sahibi)
 
 1. https://developer.apple.com/account/resources/identifiers/list adresinden iOS App ID oluştur:
    - Description: HealthBridge
@@ -27,7 +27,7 @@ GitHub Actions'taki `iOS CI` workflow'u standart macOS runner ile simulator derl
    - ASC_KEY_P8 (dosyanın PEM içeriği, baş/son satırlar dahil)
    Bu değerleri commit, issue, PR, log veya sohbet içinde paylaşma. Environment deployment branch kuralı zaten sadece main olarak ayarlanmıştır; dağıtımdan önce doğrula.
 6. GitHub Actions > Internal TestFlight > Run workflow > main. Workflow, Xcode'un API anahtarıyla otomatik provisioning/dağıtım imzalamasını kullanır; Apple hesabındaki izinler ve sertifika kapasitesi buna izin vermelidir.
-7. Yükleme işlendikten sonra App Store Connect > TestFlight > Internal Testing. TestFlight iç test grubunu oluştur ve kendi Apple hesabını seç. Gerekirse export compliance sorularını yanıtla. TestFlight üzerinden iPhone'a yükle.
+7. Yükleme işlendikten sonra App Store Connect > TestFlight > Internal Testing. İlk kurulumda internal grup oluştururken `Enable automatic distribution` seçeneğini işaretle ve yalnızca yetkilendirilmiş test hesabını ekle. Apple bu seçeneğin sonradan değiştirilemeyeceğini belirtir; manuel grubu silmeden otomatik bir grup oluşturmak yeterlidir. GitHub'dan Xcode ile yüklenen uygun build'ler işlendiğinde otomatik dağıtılır; Xcode Cloud için Apple'ın manuel ekleme kuralı geçerlidir. Gerekirse export compliance sorularını yanıtla. TestFlight üzerinden iPhone'a yükle.
 
 ## Güvenlik
 
@@ -51,8 +51,8 @@ Resmi referanslar:
 - Release arşivinde yalnızca mevcut dahili TestFlight workflow'u `HEALTHBRIDGE_INTERNAL_TESTFLIGHT` derleme koşulunu kullanır. Normal Release'te sentetik prova görünmez. iOS CI, imzasız Release konfigürasyonunu da bu koşulla derler.
 - Dahili 1.4 sürümünü kurduktan sonra Bağlantı ekranında “ChatGPT bağlantısı • Sentetik test” bölümünden örnek davet oluştur, tüket, örnek kimlik doğrulamasını simüle et, kapsamı seç, onayla, izni kaldır ve arka plana geçip dönerek sıfırlamayı kontrol et. Gerçek davet, hesap veya Apple Sağlık verisi kullanma. Sonuç yalnızca yerel sentetik UI provasıdır; Secure Enclave, canlı OAuth ve gerçek izin/veri akışı için ayrı fiziksel ve güvenlik doğrulamaları gerekir. Yükleme başarıyla tamamlanmadan sürüm yayınlanmış sayılmaz.
 
-## 1.5 dahili sürüm adayı — yayınlanmadı
+## 1.5 dahili sürüm adayı — tarihsel not
 
 1.5 adayında üç sekmeli arayüz, varsayılan koyu tema ve kalıcı tema seçimi, 10 dilde katalog, tüm 192 ölçüm için yerelleştirilmiş gösterim, özel bağlantı için yalnız sentetik prova ve simülatör gezinme testleri bulunur. Sürüm adayı hazırlığı yayın başarısı değildir. Build numarası mevcut workflow tarafından GitHub run number üzerinden atanır; App Store Connect'te benzersizlik ve işleme sonucu doğrulanmalıdır.
 
-Yükleme öncesi adayın tam commit'i için iOS ve backend CI, gerekli bağımsız güvenlik incelemesi, lokalizasyon ve fiziksel cihaz kontrol kapıları (docs/LOCALIZATION.md ve docs/PRIVATE-HEALTH-READ.md) geçilmelidir. Ardından güvenli merge, main CI doğrulaması ve yalnız mevcut Internal TestFlight iş akışı. Sentetik önizleme dışında gerçek sağlık verisi veya gerçek eşleştirme etkinleştirilmez. Ücretli kaynak ya da herkese açık App Store yayını yoktur. Yüklenmiş veya kullanılabilir saymak için App Store Connect kanıtı gerekir; cihaz kurulumu ayrı doğrulanır.
+1.6 ve sonraki dahili sürümler için yükleme öncesi adayın tam commit'i üzerinde iOS ve backend CI, gerekli bağımsız güvenlik incelemesi, lokalizasyon ve fiziksel cihaz kontrol kapıları (docs/LOCALIZATION.md ve docs/PRIVATE-HEALTH-READ.md) geçilmelidir. Ardından güvenli merge, main CI doğrulaması ve yalnız mevcut Internal TestFlight iş akışı. Sentetik önizleme dışında gerçek sağlık verisi veya gerçek eşleştirme etkinleştirilmez. Ücretli kaynak ya da herkese açık App Store yayını yoktur. Yüklenmiş veya kullanılabilir saymak için App Store Connect kanıtı gerekir; cihaz kurulumu ayrı doğrulanır.
