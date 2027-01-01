@@ -130,6 +130,33 @@ private func privateAPISession() -> URLSession {
     return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
 }
 
+/// Transient input and explicit consent for the fixed synthetic fixture only.
+/// Do not persist this draft or reuse its credential for private/HealthKit data.
+struct SyntheticPreviewDraft: Equatable {
+    private(set) var token = ""
+    private(set) var accepted = false
+
+    var canSend: Bool { accepted && !token.isEmpty }
+
+    mutating func replaceToken(_ value: String) {
+        guard token != value else { return }
+        // Reset synchronously with the edit; do not wait on a SwiftUI onChange.
+        accepted = false
+        token = value
+    }
+
+    mutating func setAcceptance(_ value: Bool) {
+        accepted = value && !token.isEmpty
+    }
+
+    mutating func takeAuthorizedToken() -> String? {
+        guard canSend else { return nil }
+        let credential = token
+        self = Self()
+        return credential
+    }
+}
+
 /// Isolated from HealthKit, export selections, saved credentials and automatic synchronization.
 /// Only the fixed repository fixture can ever be posted by this client.
 struct CloudPreviewClient {

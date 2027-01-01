@@ -134,6 +134,23 @@ struct PrivateEnrollmentRehearsal {
     private var session = PrivatePairingSessionState()
     private var deadline: Date?
 
+    /// Only transient invitation/pairing/consent stages have a running deadline.
+    var needsExpiryMonitoring: Bool {
+        switch stage {
+        case .invited, .enrolled, .consenting: return true
+        case .idle, .approved, .expired: return false
+        }
+    }
+
+    /// Evaluate expiry on a value copy so a valid or idle session does not
+    /// publish a no-op SwiftUI state write on every timer tick.
+    func expiredSnapshot(now: Date = Date()) -> Self? {
+        guard needsExpiryMonitoring else { return nil }
+        var checked = self
+        checked.refresh(now: now)
+        return checked.stage == .expired ? checked : nil
+    }
+
     mutating func issue(now: Date = Date()) {
         reset()
         deadline = now.addingTimeInterval(600)

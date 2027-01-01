@@ -92,12 +92,20 @@ struct PrivateConsentPreview: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-        .task {
+        // Do not keep an idle or completed rehearsal ticking in a hidden
+        // disclosure or during a tab transition. Expiry checks remain active
+        // in the timed stages, and publish only an actual expiry transition.
+        .task(id: flow.stage) {
+            guard flow.needsExpiryMonitoring else { return }
+            let monitoredStage = flow.stage
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 1_000_000_000) }
-                catch { break }
-                guard !Task.isCancelled else { break }
-                flow.refresh()
+                catch { return }
+                guard !Task.isCancelled, flow.stage == monitoredStage else { return }
+                if let expired = flow.expiredSnapshot() {
+                    flow = expired
+                    return
+                }
             }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { reset() } }

@@ -569,6 +569,8 @@ final class ExportTests: XCTestCase {
         flow.setAccepted(true)
         try flow.approve(now: now)
         XCTAssertEqual(flow.stage, .approved)
+        XCTAssertFalse(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(900)))
 
         // The internal preview's revoke button resets the local rehearsal.
         flow.reset()
@@ -626,11 +628,23 @@ final class ExportTests: XCTestCase {
     func testEnrollmentRehearsalExpiresAtInvitationSessionAndPairingBoundaries() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         var flow = PrivateEnrollmentRehearsal()
+        XCTAssertFalse(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now))
         flow.issue(now: now)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(599)))
+        let expiredInvitation = try XCTUnwrap(flow.expiredSnapshot(now: now.addingTimeInterval(600)))
+        XCTAssertEqual(expiredInvitation.stage, .expired)
+        XCTAssertFalse(expiredInvitation.needsExpiryMonitoring)
+        XCTAssertNil(expiredInvitation.expiredSnapshot(now: now.addingTimeInterval(601)))
+        XCTAssertEqual(flow.stage, .invited) // polling does not mutate the original
         flow.redeem(now: now.addingTimeInterval(600))
         XCTAssertEqual(flow.stage, .expired)
         flow.issue(now: now)
         flow.redeem(now: now)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(899)))
+        XCTAssertEqual(flow.expiredSnapshot(now: now.addingTimeInterval(900))?.stage, .expired)
         flow.refresh(now: now.addingTimeInterval(900))
         XCTAssertEqual(flow.stage, .expired)
         flow.issue(now: now)
@@ -638,6 +652,13 @@ final class ExportTests: XCTestCase {
         flow.claim(now: now)
         flow.setMetric(.weight, enabled: true)
         flow.setAccepted(true)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(599)))
+        let expiredConsent = try XCTUnwrap(flow.expiredSnapshot(now: now.addingTimeInterval(600)))
+        XCTAssertEqual(expiredConsent.stage, .expired)
+        XCTAssertTrue(expiredConsent.draft.metrics.isEmpty)
+        XCTAssertFalse(expiredConsent.draft.accepted)
+        XCTAssertTrue(flow.draft.accepted)
         XCTAssertThrowsError(try flow.approve(now: now.addingTimeInterval(600)))
         XCTAssertEqual(flow.stage, .expired)
         XCTAssertTrue(flow.draft.metrics.isEmpty)
@@ -1120,6 +1141,28 @@ final class ExportTests: XCTestCase {
 
     func testCloudPreviewRequestsAreIsolated() throws {
         let token = "hb_" + String(repeating: "a", count: 43)
+        // Consent is tied to the exact transient credential, not a later view update.
+        var draft = SyntheticPreviewDraft()
+        draft.setAcceptance(true)
+        XCTAssertFalse(draft.canSend)
+        draft.replaceToken(token)
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.setAcceptance(true)
+        XCTAssertTrue(draft.canSend)
+        draft.replaceToken("hb_" + String(repeating: "b", count: 43))
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.replaceToken(token)
+        XCTAssertFalse(draft.canSend)
+        draft.setAcceptance(true)
+        draft.replaceToken(token) // A redundant binding callback is not an edit.
+        XCTAssertEqual(draft.takeAuthorizedToken(), token)
+        XCTAssertEqual(draft, SyntheticPreviewDraft())
+        XCTAssertNil(draft.takeAuthorizedToken())
+        draft.replaceToken(token)
+        draft.setAcceptance(true)
+        draft = SyntheticPreviewDraft() // scene or view reset
+        XCTAssertNil(draft.takeAuthorizedToken())
+
         let health = CloudPreviewClient.healthRequest()
         XCTAssertEqual(health.url?.absoluteString, CloudPreviewClient.origin + "/healthz")
         XCTAssertEqual(health.httpMethod, "GET")
@@ -1236,6 +1279,77 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(window.end, now)
         XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: true), 6 * 3600)
         XCTAssertEqual(AutomaticSyncProfile.delay(afterSuccess: false), 3600)
+    }
+
+    func testAutomaticSyncRetryUsesLatestAttemptOutcomeRatherThanOlderSuccess() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        // A previous successful transfer can have a later timestamp after the
+        // system clock moves backwards. The latest failed attempt still retries in one hour.
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: false, now: now),
+                       attempt.addingTimeInterval(3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: attempt, succeeded: true, now: now),
+                       attempt.addingTimeInterval(6 * 3600))
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: nil, succeeded: false, now: now), .distantPast)
+        XCTAssertEqual(AutomaticSyncProfile.nextAttempt(after: now.addingTimeInterval(60),
+                                                        succeeded: true, now: now), .distantPast)
+    }
+
+    func testAutomaticSyncAttemptSnapshotMigrationAndConflictHandling() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let attempt = now.addingTimeInterval(-600)
+        let success = now.addingTimeInterval(-300)
+        let migrated = AutomaticSyncAttempt.restore(
+            saved: nil, lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now)
+        XCTAssertEqual(migrated, AutomaticSyncAttempt(startedAt: attempt, succeeded: true))
+        let unsuccessfulStatuses: [AutomaticSyncDisplayStatus?] = [
+            .failed, .interrupted, .httpRejected(503), .partialRead, .noRecords, nil
+        ]
+        for status in unsuccessfulStatuses {
+            XCTAssertEqual(AutomaticSyncAttempt.restore(
+                saved: nil, lastAttempt: attempt, lastSuccess: success, status: status, now: now),
+                           AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        }
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: now.addingTimeInterval(60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: attempt,
+            lastSuccess: attempt.addingTimeInterval(-60), status: .acceptedByServer, now: now)?.succeeded, false)
+        XCTAssertNil(AutomaticSyncAttempt.restore(saved: nil, lastAttempt: nil,
+            lastSuccess: success, status: .acceptedByServer, now: now))
+
+        // A stored timestamp/outcome pair is authoritative even if the two
+        // old diagnostic dates were interrupted or the clock moved backwards.
+        let latest = AutomaticSyncAttempt(startedAt: attempt.addingTimeInterval(30), succeeded: false)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(latest.persisted), latest)
+        let encoded = try PropertyListSerialization.data(fromPropertyList: latest.persisted,
+            format: .binary, options: 0)
+        let decoded = try PropertyListSerialization.propertyList(from: encoded, options: [], format: nil)
+        XCTAssertEqual(AutomaticSyncAttempt.decode(decoded), latest)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: latest.persisted,
+            lastAttempt: now, lastSuccess: success, status: .acceptedByServer, now: now), latest)
+        let accepted = AutomaticSyncAttempt(startedAt: attempt, succeeded: true)
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: accepted.persisted,
+            lastAttempt: nil, lastSuccess: nil, status: .deviceLocked, now: now), accepted)
+
+        // Incomplete/corrupt snapshot is never interpreted as a new success.
+        XCTAssertEqual(AutomaticSyncAttempt.restore(saved: ["startedAt": attempt],
+            lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now),
+                       AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        XCTAssertNil(AutomaticSyncAttempt.decode(["startedAt": "not a date", "succeeded": true]))
+        // Numeric property-list values are not Boolean outcomes, even when
+        // Foundation would bridge 0 or 1 to Bool.
+        for numeric in [NSNumber(value: 0), NSNumber(value: 1), NSNumber(value: 1.0)] {
+            let malformed: [String: Any] = ["startedAt": attempt, "succeeded": numeric]
+            let bytes = try PropertyListSerialization.data(fromPropertyList: malformed,
+                format: .binary, options: 0)
+            let saved = try PropertyListSerialization.propertyList(from: bytes, options: [], format: nil)
+            XCTAssertNil(AutomaticSyncAttempt.decode(saved))
+            XCTAssertEqual(AutomaticSyncAttempt.restore(saved: saved,
+                lastAttempt: attempt, lastSuccess: success, status: .acceptedByServer, now: now),
+                           AutomaticSyncAttempt(startedAt: attempt, succeeded: false))
+        }
+        let validTrue: [String: Any] = ["startedAt": attempt, "succeeded": NSNumber(value: true)]
+        XCTAssertEqual(AutomaticSyncAttempt.decode(validTrue), accepted)
     }
 
     func testSummaryPeriodsUseLocalCalendarDaysThroughNow() throws {
