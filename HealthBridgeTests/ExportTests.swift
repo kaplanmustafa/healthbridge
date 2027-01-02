@@ -569,6 +569,8 @@ final class ExportTests: XCTestCase {
         flow.setAccepted(true)
         try flow.approve(now: now)
         XCTAssertEqual(flow.stage, .approved)
+        XCTAssertFalse(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(900)))
 
         // The internal preview's revoke button resets the local rehearsal.
         flow.reset()
@@ -626,11 +628,23 @@ final class ExportTests: XCTestCase {
     func testEnrollmentRehearsalExpiresAtInvitationSessionAndPairingBoundaries() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         var flow = PrivateEnrollmentRehearsal()
+        XCTAssertFalse(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now))
         flow.issue(now: now)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(599)))
+        let expiredInvitation = try XCTUnwrap(flow.expiredSnapshot(now: now.addingTimeInterval(600)))
+        XCTAssertEqual(expiredInvitation.stage, .expired)
+        XCTAssertFalse(expiredInvitation.needsExpiryMonitoring)
+        XCTAssertNil(expiredInvitation.expiredSnapshot(now: now.addingTimeInterval(601)))
+        XCTAssertEqual(flow.stage, .invited) // polling does not mutate the original
         flow.redeem(now: now.addingTimeInterval(600))
         XCTAssertEqual(flow.stage, .expired)
         flow.issue(now: now)
         flow.redeem(now: now)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(899)))
+        XCTAssertEqual(flow.expiredSnapshot(now: now.addingTimeInterval(900))?.stage, .expired)
         flow.refresh(now: now.addingTimeInterval(900))
         XCTAssertEqual(flow.stage, .expired)
         flow.issue(now: now)
@@ -638,6 +652,13 @@ final class ExportTests: XCTestCase {
         flow.claim(now: now)
         flow.setMetric(.weight, enabled: true)
         flow.setAccepted(true)
+        XCTAssertTrue(flow.needsExpiryMonitoring)
+        XCTAssertNil(flow.expiredSnapshot(now: now.addingTimeInterval(599)))
+        let expiredConsent = try XCTUnwrap(flow.expiredSnapshot(now: now.addingTimeInterval(600)))
+        XCTAssertEqual(expiredConsent.stage, .expired)
+        XCTAssertTrue(expiredConsent.draft.metrics.isEmpty)
+        XCTAssertFalse(expiredConsent.draft.accepted)
+        XCTAssertTrue(flow.draft.accepted)
         XCTAssertThrowsError(try flow.approve(now: now.addingTimeInterval(600)))
         XCTAssertEqual(flow.stage, .expired)
         XCTAssertTrue(flow.draft.metrics.isEmpty)
@@ -962,6 +983,129 @@ final class ExportTests: XCTestCase {
         let text = try XCTUnwrap(String(data: csv, encoding: .utf8))
         XCTAssertTrue(text.contains("\"'=HYPERLINK(1)\""))
         XCTAssertEqual(ExportService.safeSpreadsheetText("  +1"), "'  +1")
+    }
+
+    @MainActor
+    private final class PreviewReaderStub: ExportPreviewReading {
+        let result: HealthExport
+        var onRequest: (() -> Void)?
+        var onRead: (() throws -> Void)?
+        private(set) var readCount = 0
+
+        init(result: HealthExport) { self.result = result }
+
+        func requestReadAccess(to metrics: Set<HealthMetric>) async throws {
+            onRequest?()
+        }
+
+        func read(metrics: Set<HealthMetric>, start: Date, endExclusive: Date,
+                  progress: @escaping @MainActor (Int, Int) -> Void) async throws -> HealthExport {
+            readCount += 1
+            progress(1, 2)
+            try onRead?()
+            progress(1, 1)
+            return result
+        }
+    }
+
+    @MainActor
+    func testPreviewDiscardsStaleReadEvenWhenSelectionReturnsToOriginal() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        // Do not instantiate a configured automatic transfer or load credentials.
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        reader.onRead = { [weak model] in
+            model?.selected = [.sleep]
+            model?.selected = [.steps]
+        }
+
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 1)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertEqual(model.progress, 0)
+        XCTAssertFalse(model.busy)
+
+        reader.onRead = nil
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 2)
+        XCTAssertEqual(model.export, reader.result)
+        XCTAssertTrue(model.ready)
+        XCTAssertEqual(model.progress, 1)
+        #endif
+    }
+
+    @MainActor
+    func testPreviewDoesNotStartReadAfterDateChangesDuringPermissionRequest() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        reader.onRequest = { [weak model] in
+            guard let model else { return }
+            model.startDate = model.startDate.addingTimeInterval(-86400)
+        }
+
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 0)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertFalse(model.busy)
+        #endif
+    }
+
+    @MainActor
+    func testCancelledPreviewDiscardsProgressAndNonCancellationError() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Synthetic preview regression requires an isolated simulator.")
+        #else
+        guard !UserDefaults.standard.bool(forKey: "healthbridge.auto.enabled") else {
+            throw XCTSkip("Automatic transfer must be disabled for this isolated test.")
+        }
+        let reader = PreviewReaderStub(result: fixture())
+        let model = ExportViewModel(service: reader, endpoint: "")
+        model.selected = [.steps]
+        model.alert = nil
+        // Simulate an underlying framework returning an ordinary error even
+        // after cancellation, with some progress already reported.
+        var preparation: Task<Void, Never>?
+        reader.onRead = {
+            preparation?.cancel()
+            throw HealthBridgeError.unavailable
+        }
+        preparation = Task { await model.prepare() }
+        await preparation?.value
+        reader.onRead = nil
+        preparation = nil
+
+        XCTAssertEqual(reader.readCount, 1)
+        XCTAssertNil(model.export)
+        XCTAssertFalse(model.ready)
+        XCTAssertFalse(model.consent)
+        XCTAssertNil(model.alert)
+        XCTAssertEqual(model.progress, 0)
+        XCTAssertFalse(model.busy)
+
+        // A fresh request still completes normally.
+        await model.prepare()
+        XCTAssertEqual(reader.readCount, 2)
+        XCTAssertTrue(model.ready)
+        XCTAssertEqual(model.export, reader.result)
+        XCTAssertEqual(model.progress, 1)
+        #endif
     }
 
     func testEndpointsMustBeHTTPSWithoutEmbeddedCredentialsOrQueries() {
