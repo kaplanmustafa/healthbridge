@@ -61,16 +61,16 @@ final class NavigationSmokeTests: XCTestCase {
         XCTAssertTrue(unavailable.waitForExistence(timeout: 10))
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "Fresh local-only launch must not show an error dialog.")
         capture("\(prefix)-home")
-        try selectTab(app, connections)
+        try selectTab(app, connections, id: "hb.tab.connections")
         try assertTitle(app, "hb.connections.title", connectionTitle)
         capture("\(prefix)-connections")
-        try selectTab(app, settings)
+        try selectTab(app, settings, id: "hb.tab.settings")
         try assertTitle(app, "hb.settings.title", settingsTitle)
         capture("\(prefix)-settings")
         if prefix == "en-dark" {
             try verifyDarkAppearanceOptions(app)
         }
-        try selectTab(app, home)
+        try selectTab(app, home, id: "hb.tab.home")
         try assertTitle(app, "hb.home.title", homeTitle)
     }
 
@@ -142,10 +142,12 @@ final class NavigationSmokeTests: XCTestCase {
     }
 
     @MainActor
-    private func selectTab(_ app: XCUIApplication, _ label: String) throws {
-        let button = app.tabBars.buttons.matching(identifier: label).firstMatch
+    private func selectTab(_ app: XCUIApplication, _ label: String, id: String) throws {
+        let button = app.buttons.matching(identifier: id).firstMatch
         guard button.waitForExistence(timeout: 10) else { XCTFail("Missing tab: \(label)"); return }
+        XCTAssertEqual(button.label, label)
         button.tap()
+        XCTAssertTrue(button.isSelected, "Tab must expose its selected state: \(label)")
     }
 
     @MainActor

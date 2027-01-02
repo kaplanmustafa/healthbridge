@@ -58,24 +58,15 @@ struct MainView: View {
         case export, integration, settings
     }
 
-    // Only Home has push destinations. Keep the native tab host at the root
-    // and scope its navigation controller to Home so switching between
-    // Connections and Settings does not update a shared navigation title or
-    // transition a form inside that navigation controller.
+    // Keep only the selected screen mounted. The native TabView retained
+    // inactive hosting controllers and intermittently stalled tab transitions.
     var body: some View {
-        TabView(selection: $tab) {
-            homeTab
-                .tabItem { Label("Home", systemImage: "house") }
-                .tag(Tab.export)
-
-            IntegrationScreen(model: model, openExport: { tab = .export })
-                .tabItem { Label("Connections", systemImage: "link") }
-                .tag(Tab.integration)
-
-            PrivacyScreen(model: model, appearance: $appearance)
-                .tabItem { Label("Settings", systemImage: "gearshape") }
-                .tag(Tab.settings)
-        }
+        selectedScreen
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if tab != .export || path.isEmpty {
+                    tabBar
+                }
+            }
         .tint(brand)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
@@ -112,6 +103,64 @@ struct MainView: View {
         }
     }
 
+    @ViewBuilder
+    private var selectedScreen: some View {
+        switch tab {
+        case .export:
+            homeTab
+        case .integration:
+            IntegrationScreen(model: model, openExport: { tab = .export })
+        case .settings:
+            PrivacyScreen(model: model, appearance: $appearance)
+        }
+    }
+
+    private var tabBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 0) {
+                tabButton(.export, title: "Home", icon: "house", selectedIcon: "house.fill", id: "hb.tab.home")
+                tabButton(.integration, title: "Connections", icon: "link", selectedIcon: "link", id: "hb.tab.connections")
+                tabButton(.settings, title: "Settings", icon: "gearshape", selectedIcon: "gearshape.fill", id: "hb.tab.settings")
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+    }
+
+    private func tabButton(_ destination: Tab, title: LocalizedStringKey, icon: String,
+                           selectedIcon: String, id: String) -> some View {
+        let selected = tab == destination
+        return Button {
+            tab = destination
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: selected ? selectedIcon : icon)
+                    .font(.title3)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.caption.weight(selected ? .semibold : .regular))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(selected ? brand : HBDesign.secondaryText)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.vertical, 4)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(brand.opacity(0.10))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
     private var homeTab: some View {
         NavigationStack(path: $path) {
             HomeScreen(model: model, openIntegration: openIntegration)
@@ -122,11 +171,9 @@ struct MainView: View {
                     case .manualExport:
                         ExportScreen(model: model, openIntegration: openIntegration)
                             .navigationTitle("Manual export")
-                            .toolbar(.hidden, for: .tabBar)
                     case .summary:
                         SummaryScreen(model: model.summary)
                             .navigationTitle("Health summary")
-                            .toolbar(.hidden, for: .tabBar)
                     }
                 }
         }
